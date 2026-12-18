@@ -57,3 +57,42 @@ def parse_into[ModelT: ApiModel](model_cls: type[ModelT], data: Any) -> ModelT:
             model=name,
             field_path=path,
         ) from None
+
+
+def parse_list_into[ModelT: ApiModel](item_cls: type[ModelT], data: Any) -> list[ModelT]:
+    """Разобрать JSON-массив ответа в список моделей.
+
+    Args:
+        item_cls: класс элемента-наследника `ApiModel`.
+        data: разобранный JSON ответа.
+
+    Returns:
+        Список моделей.
+
+    Raises:
+        ModelDecodeError: ответ не является массивом или элемент не соответствует
+            модели; в сообщение попадают имя `list[<Модель>]`, путь `[i].поле`
+            и тип ошибки без значения.
+    """
+    name = f"list[{item_cls.__name__}]"
+    if not isinstance(data, list):
+        raise ModelDecodeError(
+            f"Ответ не соответствует модели {name}: ожидался JSON-массив",
+            model=name,
+        )
+    items: list[ModelT] = []
+    for index, raw in enumerate(data):
+        try:
+            items.append(item_cls.model_validate(raw))
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            loc = first["loc"]
+            suffix = ".".join(str(part) for part in loc)
+            path = f"[{index}]" + (f".{suffix}" if suffix else "")
+            error_type = first["type"]
+            raise ModelDecodeError(
+                f"Ответ не соответствует модели {name}: поле {path} — {error_type}",
+                model=name,
+                field_path=path,
+            ) from None
+    return items

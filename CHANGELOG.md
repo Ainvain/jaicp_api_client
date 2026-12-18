@@ -20,6 +20,12 @@
 - `ChannelService`: список, чтение по id и `botId`, создание, изменение с подстановкой обязательных полей, удаление.
 - `PublicClient` — фасад публичного контура с сервисами `projects` и `channels`.
 - E2E-сценарии CRUD проекта и канала с очисткой созданных объектов.
+- `WebClient` — фасад недокументированного веб-контура (`editorbe`, `integrationadapter`) с заголовком `Product: botadmin` и автоопределением `accountId`.
+- `EnvVarsService`: список, создание, изменение и удаление переменных среды проекта; сохранение флага `isExported` при обновлении; публикация изменений через `apply()` и опция `auto_apply`.
+- `SecretsService`: запись, ротация и удаление секретов, список только имён и метаданных.
+- `ProjectBackupService`: экспорт проекта в zip и импорт архива (multipart).
+- `AccountResolver` с кэшированием `accountId`; модели `EnvVar`, `SecretMetadata`; общий модуль `validation.py`; `parse_list_into`; multipart-параметр `files` в транспорте.
+- Тесты Git-полей публичных моделей и E2E-сценарии веб-контура.
 
 ### Fixed
 

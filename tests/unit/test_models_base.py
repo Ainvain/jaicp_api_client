@@ -68,3 +68,36 @@ def test_model_decode_error_does_not_leak_secret_value() -> None:
         )
 
     assert "secret-value-xyz" not in str(exc_info.value)
+
+
+def test_parse_list_into_returns_models() -> None:
+    from jaicp_api_client.models import parse_list_into
+
+    items = parse_list_into(_Item, [{"shortName": "a"}, {"shortName": "b"}])
+
+    assert [item.short_name for item in items] == ["a", "b"]
+
+
+@pytest.mark.parametrize("bad", [{"shortName": "a"}, "text", None, 42])
+def test_parse_list_into_rejects_non_list(bad: object) -> None:
+    from jaicp_api_client.models import parse_list_into
+
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_list_into(_Item, bad)
+
+    assert exc_info.value.model == "list[_Item]"
+    assert exc_info.value.field_path is None
+    assert "text" not in str(exc_info.value)
+
+
+def test_parse_list_into_reports_item_path_without_value() -> None:
+    from jaicp_api_client.models import parse_list_into
+
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_list_into(_Item, [{"shortName": "ok"}, {"shortName": 12345}])
+
+    error = exc_info.value
+    assert error.model == "list[_Item]"
+    assert error.field_path == "[1].shortName"
+    assert "string_type" in str(error)
+    assert "12345" not in str(error)

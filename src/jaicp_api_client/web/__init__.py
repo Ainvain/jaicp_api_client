@@ -1,0 +1,31 @@
+"""Обёртка над недокументированными веб-эндпоинтами JAICP (editorbe, integrationadapter).
+
+Эндпоинты не входят в публичную документацию и могут меняться между сборками;
+сервисы пакета изолируют их от публичного контура.
+"""
+
+from jaicp_api_client.web.account import AccountResolver
+from jaicp_api_client.web.backup import ProjectBackupService
+from jaicp_api_client.web.client import WebClient
+from jaicp_api_client.web.envvars import EnvVarsService
+from jaicp_api_client.web.models import (
+    AccountRef,
+    AuthorizedSession,
+    EnvVar,
+    SecretMetadata,
+    UserData,
+)
+from jaicp_api_client.web.secrets import SecretsService
+
+__all__ = [
+    "AccountRef",
+    "AccountResolver",
+    "AuthorizedSession",
+    "EnvVar",
+    "EnvVarsService",
+    "ProjectBackupService",
+    "SecretMetadata",
+    "SecretsService",
+    "UserData",
+    "WebClient",
+]

@@ -1,0 +1,149 @@
+"""Тесты фасада WebClient."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from jaicp_api_client.config import JaicpConfig
+from jaicp_api_client.errors import ConfigurationError
+from jaicp_api_client.http.auth import BearerAuth, WebSessionAuth
+from jaicp_api_client.http.transport import HttpTransport
+from jaicp_api_client.web.backup import ProjectBackupService
+from jaicp_api_client.web.client import WebClient
+from jaicp_api_client.web.envvars import EnvVarsService
+from jaicp_api_client.web.secrets import SecretsService
+
+BASE = "https://jaicp.example"
+
+
+def _web_auth() -> WebSessionAuth:
+    return WebSessionAuth("user@example.invalid", "test-password")
+
+
+def _transport(handler: Callable[[httpx.Request], httpx.Response]) -> HttpTransport:
+    client = httpx.AsyncClient(base_url=BASE, transport=httpx.MockTransport(handler))
+    return HttpTransport(base_url=BASE, config=JaicpConfig(base_url=BASE), client=client)
+
+
+async def test_init_creates_services_and_botadmin_header() -> None:
+    client = WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth())
+
+    assert isinstance(client.envvars, EnvVarsService)
+    assert isinstance(client.secrets, SecretsService)
+    assert isinstance(client.backup, ProjectBackupService)
+    transport = client._transport  # type: ignore[attr-defined]
+    assert transport._default_headers["Product"] == "botadmin"  # type: ignore[attr-defined]
+    await client.aclose()
+
+
+def test_init_rejects_non_web_auth() -> None:
+    with pytest.raises(ConfigurationError):
+        WebClient(config=JaicpConfig(base_url=BASE), auth=BearerAuth("token"))
+
+
+def test_init_rejects_non_config() -> None:
+    with pytest.raises(ConfigurationError):
+        WebClient(config="bad", auth=_web_auth())  # type: ignore[arg-type]
+
+
+async def test_default_auto_apply_is_false() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    client = WebClient.from_transport(_transport(handler), account_id=1001)
+    await client.envvars.create("demo", "VAR", "v")
+
+    assert [request.method for request in seen] == ["POST"]
+
+
+async def test_auto_apply_envvars_true_passed_to_service() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    client = WebClient.from_transport(_transport(handler), account_id=1001, auto_apply_envvars=True)
+    await client.envvars.create("demo", "VAR", "v")
+
+    assert [request.method for request in seen] == ["POST", "PUT"]
+
+
+async def test_explicit_account_id_used_in_paths() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=[])
+
+    client = WebClient.from_transport(_transport(handler), account_id=777)
+    await client.envvars.list("demo")
+
+    assert await client.account_id() == 777
+    assert [request.url.path for request in seen] == [
+        "/api/editorbe/accounts/777/projects/demo/envvars"
+    ]
+
+
+async def test_account_id_autodetected_from_session() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/check-authorized"):
+            return httpx.Response(200, json={"userData": {"accountId": 1001}})
+        return httpx.Response(200, json=[])
+
+    client = WebClient.from_transport(_transport(handler))
+    await client.envvars.list("demo")
+
+    assert [request.url.path for request in seen] == [
+        "/api/accountsadmin/c/authorization/check-authorized",
+        "/api/editorbe/accounts/1001/projects/demo/envvars",
+    ]
+    assert await client.account_id() == 1001
+
+
+async def test_from_transport_does_not_close_external_transport() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[])
+
+    transport = _transport(handler)
+    client = WebClient.from_transport(transport, account_id=1001)
+    await client.aclose()
+
+    assert transport._client.is_closed is False  # type: ignore[attr-defined]
+
+
+async def test_context_manager_closes_owned_transport() -> None:
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        owned = client._transport  # type: ignore[attr-defined]
+        assert isinstance(client, WebClient)
+
+    assert owned._client.is_closed is True  # type: ignore[attr-defined]
+
+
+async def test_secrets_and_backup_available_through_facade() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/content/export"):
+            return httpx.Response(200, content=b"zip-bytes")
+        return httpx.Response(200, json={})
+
+    client = WebClient.from_transport(_transport(handler), account_id=1001)
+    await client.secrets.create("demo", "S1", "secret-value")
+    data = await client.backup.export_project("demo")
+
+    assert data == b"zip-bytes"
+    assert json.loads(seen[0].content) == {
+        "secretValue": "secret-value"  # pragma: allowlist secret
+    }  # pragma: allowlist secret

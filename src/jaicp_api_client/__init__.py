@@ -45,6 +45,15 @@ from jaicp_api_client.models import (
 from jaicp_api_client.secrets import Secret
 from jaicp_api_client.services import ChannelService, ProjectService
 from jaicp_api_client.version import __version__
+from jaicp_api_client.web import (
+    AccountResolver,
+    EnvVar,
+    EnvVarsService,
+    ProjectBackupService,
+    SecretMetadata,
+    SecretsService,
+    WebClient,
+)
 
 # Библиотека не настраивает корневой логгер: сообщения не выводятся, пока приложение
 # не добавит обработчик к логгеру `jaicp_api_client`.
@@ -60,6 +69,7 @@ __all__ = [
     "PROJECT_CATEGORIES",
     "PROJECT_WARNINGS",
     "REPOSITORY_AUTH_TYPES",
+    "AccountResolver",
     "ApiError",
     "Auth",
     "AuthenticationError",
@@ -70,6 +80,8 @@ __all__ = [
     "ChannelService",
     "ChannelUpdate",
     "ConfigurationError",
+    "EnvVar",
+    "EnvVarsService",
     "HttpTransport",
     "JaicpConfig",
     "JaicpError",
@@ -77,6 +89,7 @@ __all__ = [
     "NotFoundError",
     "Pagination",
     "Project",
+    "ProjectBackupService",
     "ProjectCreate",
     "ProjectList",
     "ProjectService",
@@ -88,8 +101,11 @@ __all__ = [
     "RepositoryReference",
     "ResponseDecodeError",
     "Secret",
+    "SecretMetadata",
+    "SecretsService",
     "ServerError",
     "TransportError",
+    "WebClient",
     "WebSessionAuth",
     "__version__",
     "mask_url",

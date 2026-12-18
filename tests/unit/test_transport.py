@@ -607,3 +607,114 @@ async def test_per_request_timeout_is_forwarded() -> None:
         await transport.request("GET", "/x", timeout=1.5)
 
     assert seen and all(value == 1.5 for value in seen[0].values())
+
+
+async def test_request_with_files_builds_multipart() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    transport, client = _transport(handler)
+    async with client:
+        response = await transport.request(
+            "POST", "/upload", files={"file": ("a.zip", b"PK\x03\x04data", "application/zip")}
+        )
+
+    assert response.status_code == 200
+    content_type = seen[0].headers["content-type"]
+    assert content_type.startswith("multipart/form-data; boundary=")
+    body = seen[0].content
+    assert b'name="file"' in body
+    assert b'filename="a.zip"' in body
+    assert b"application/zip" in body
+    assert b"PK\x03\x04data" in body
+
+
+async def test_request_json_with_files_returns_json() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"status": "ok"})
+
+    transport, client = _transport(handler)
+    async with client:
+        data = await transport.request_json(
+            "POST", "/upload", files={"file": ("a.zip", b"data", "application/zip")}
+        )
+
+    assert data == {"status": "ok"}
+
+
+async def test_request_rejects_json_and_files_together() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("запрос не должен отправляться")
+
+    transport, client = _transport(handler)
+    async with client:
+        with pytest.raises(ConfigurationError):
+            await transport.request(
+                "POST",
+                "/upload",
+                json={"a": 1},
+                files={"file": ("a.zip", b"data", "application/zip")},
+            )
+
+
+async def test_retry_rebuilds_multipart_with_same_bytes() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"ok": True})
+
+    async def sleep(seconds: float) -> None:
+        return None
+
+    transport, client = _transport(handler, sleep=sleep)
+    async with client:
+        await transport.request(
+            "PUT", "/upload", files={"file": ("a.zip", b"bytes-1", "application/zip")}
+        )
+
+    assert len(seen) == 2
+    for request in seen:
+        assert request.headers["content-type"].startswith("multipart/form-data; boundary=")
+        assert b"bytes-1" in request.content
+
+
+async def test_401_refresh_rebuilds_multipart_request() -> None:
+    seen: list[httpx.Request] = []
+
+    class _RefreshingAuth(Auth):
+        def __init__(self) -> None:
+            self.refreshed = False
+
+        async def ensure_session(self, client: httpx.AsyncClient) -> int | None:
+            return 0
+
+        def apply(self, request: httpx.Request) -> None:
+            request.headers["X-Auth"] = "1"
+
+        async def refresh(self, client: httpx.AsyncClient, *, generation: int | None) -> bool:
+            if self.refreshed:
+                return False
+            self.refreshed = True
+            return True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(401)
+        return httpx.Response(200, json={"ok": True})
+
+    transport, client = _transport(handler, auth=_RefreshingAuth())
+    async with client:
+        await transport.request(
+            "POST", "/upload", files={"file": ("a.zip", b"bytes-2", "application/zip")}
+        )
+
+    assert len(seen) == 2
+    assert seen[1].headers["content-type"].startswith("multipart/form-data; boundary=")
+    assert b"bytes-2" in seen[1].content

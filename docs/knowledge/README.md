@@ -16,5 +16,6 @@
 |---|---|
 | [`platform.md`](platform.md) | авторизация, идентификаторы, деплой, логи, особенности инстансов |
 | [`public-api.md`](public-api.md) | карта публичных API: Project, Channel, Reporter, NLP Direct, Chat, Async |
+| [`web-api.md`](web-api.md) | проверенные веб-endpoints: переменные среды, секреты, экспорт и импорт, Git |
 
 Новые темы: `auth.md`, `projects.md`, `deploy.md`, `chat.md`, `logs.md`, `mcp.md` — по мере накопления фактов.

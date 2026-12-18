@@ -12,7 +12,7 @@ Python-клиент и MCP-сервер для платформы [JAICP](https:
 
 ## Статус
 
-Pre-alpha (0.0.1): зафиксированы соглашения, реализованы ядро клиента и работа с проектами и каналами (Project API и Channel API). Планы этапов — в `docs/plans/`, принятые решения — в `docs/adr/`.
+Pre-alpha (0.0.1): зафиксированы соглашения, реализованы ядро клиента, проекты и каналы (Project API, Channel API), а также веб-контур: переменные среды, секреты и резервная копия проекта. Планы этапов — в `docs/plans/`, принятые решения — в `docs/adr/`.
 
 ## Быстрый старт
 
@@ -110,6 +110,50 @@ async with PublicClient(
 - `ModelDecodeError` возникает, если 2xx-ответ не соответствует модели; сообщение содержит имя модели, путь до поля и тип ошибки, но не значения.
 - Для тестов и нестандартного HTTP-клиента используйте `PublicClient.from_transport(transport)` — такой транспорт клиент не закрывает.
 
+## Веб-контур: переменные среды, секреты и резервная копия
+
+Веб-сессия открывает недокументированные endpoints (`editorbe`, `integrationadapter`), которые могут меняться между сборками. Их изолирует фасад `WebClient`:
+
+```python
+from pathlib import Path
+
+from jaicp_api_client import JaicpConfig, Secret, WebClient, WebSessionAuth
+
+config = JaicpConfig(base_url="https://<host>")
+auth = WebSessionAuth("<email>", "<password>")
+async with WebClient(config=config, auth=auth) as client:  # Product: botadmin добавляется сам
+    # Переменные среды: по умолчанию изменения публикуются только после apply().
+    await client.envvars.create(
+        "demo-project", "API_URL", Secret("https://example.invalid/api"), is_exported=True
+    )
+    await client.envvars.create("demo-project", "DEBUG", "false")
+    await client.envvars.apply("demo-project")
+    envvars = await client.envvars.list("demo-project")
+    await client.envvars.update("demo-project", "DEBUG", "true")  # isExported сохраняется
+    await client.envvars.delete("demo-project", "API_URL", auto_apply=True)
+
+    # Секреты: читаются только имена и метаданные, значения не возвращаются.
+    await client.secrets.create("demo-project", "API_KEY", Secret("<secret>"))
+    await client.secrets.update("demo-project", "API_KEY", Secret("<secret>"))  # ротация
+    secrets = await client.secrets.list("demo-project")
+    await client.secrets.delete("demo-project", "API_KEY")
+
+    # Резервная копия: zip; импорт заменяет содержимое проекта.
+    archive = await client.backup.export_project("demo-project")
+    await client.backup.export_to_file("demo-project", Path("backup.zip"))
+    await client.backup.import_project("demo-project", archive, commit=False)
+```
+
+Особенности:
+
+- `auto_apply_envvars` по умолчанию `False`: `create`/`update`/`delete` меняют черновик, публикация — `apply()`. Включить автоприменение можно `WebClient(..., auto_apply_envvars=True)` или `auto_apply=True` в вызове.
+- `envvars.update` без `is_exported` сохраняет текущий флаг: платформа при пропуске поля сбрасывает его в `false`, поэтому сервис сам читает список.
+- `accountId` определяется лениво из `check-authorized` и кэшируется; можно задать явно `account_id=...` в `WebClient`.
+- Значения переменных и секретов принимают `Secret` или строку, в моделях хранятся как `Secret` и маскируются в `repr`/`str`; `model_dump()` раскрывает значения — дампы не логируйте.
+- Экспортированный архив не шифруется и содержит значения переменных с `is_exported=True` — храните его как секрет.
+- Это нестабильные endpoints: для автоматизации используйте отдельную учётную запись, сессия привязана к последнему использованному аккаунту.
+- Git через публичный API: `PublicClient` + `ProjectCreate(git_repository=GitRepositoryConnection(...), template=ProjectTemplate(...))` (`GitRepositoryConnection` и `ProjectTemplate` импортируются из `jaicp_api_client.models`), предупреждения в `Project.warnings`, привязка канала к ветке — `ChannelCreate/ChannelUpdate(repository_reference=RepositoryReference(type="BRANCH", value="main"))`. OAuth-интеграции GitHub/Bitbucket в клиент не входят.
+
 ## Переменные окружения
 
 Переменные окружения необязательны: библиотека работает и без них — для разовых скриптов задайте `JaicpConfig(base_url=...)` и `BearerAuth(token)` напрямую. Переменные ниже читает только `JaicpConfig.from_env()` и примеры из документации.
@@ -145,7 +189,7 @@ uv run mypy
 uv run pytest -m "not e2e"
 ```
 
-E2E-тесты обращаются к реальному инстансу и пропускаются без переменных окружения: Bearer-проверки требуют `JAICP_BASE_URL` и `JAICP_TOKEN`, веб-проверки — `JAICP_BASE_URL`, `JAICP_EMAIL` и `JAICP_PASSWORD` (отдельная тестовая учётная запись). Для корпоративного TLS — `JAICP_CA_BUNDLE`, для отдельного веб-контура — `JAICP_WEB_BASE_URL`.
+E2E-тесты обращаются к реальному инстансу и пропускаются без переменных окружения: Bearer-проверки требуют `JAICP_BASE_URL` и `JAICP_TOKEN`, веб-проверки — `JAICP_BASE_URL`, `JAICP_EMAIL` и `JAICP_PASSWORD` (отдельная тестовая учётная запись), а E2E веб-настроек R2 дополнительно — `JAICP_TOKEN` для создания и удаления тестовых проектов через публичный API. Для корпоративного TLS — `JAICP_CA_BUNDLE`, для отдельного веб-контура — `JAICP_WEB_BASE_URL`.
 
 ## Документация
 

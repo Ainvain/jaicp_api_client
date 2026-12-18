@@ -80,3 +80,22 @@ def test_r1_public_api_is_exported() -> None:
         assert hasattr(pkg, name), name
     assert {"Project", "Channel"} <= set(pkg.models.__all__)
     assert {"ProjectService", "ChannelService"} <= set(pkg.services.__all__)
+
+
+def test_r2_web_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "WebClient",
+        "EnvVarsService",
+        "SecretsService",
+        "ProjectBackupService",
+        "EnvVar",
+        "SecretMetadata",
+        "AccountResolver",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert "parse_list_into" not in pkg.__all__
+    assert hasattr(pkg, "web")

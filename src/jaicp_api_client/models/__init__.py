@@ -1,6 +1,6 @@
 """Модели публичных API JAICP."""
 
-from jaicp_api_client.models.base import ApiModel, parse_into
+from jaicp_api_client.models.base import ApiModel, parse_into, parse_list_into
 from jaicp_api_client.models.channel import (
     Avatar,
     BotChannelCustomData,
@@ -203,4 +203,5 @@ __all__ = [
     "ZitechAsrConfig",
     "ZitechTTSConfig",
     "parse_into",
+    "parse_list_into",
 ]

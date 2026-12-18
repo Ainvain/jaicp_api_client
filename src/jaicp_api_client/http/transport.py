@@ -132,6 +132,7 @@ class HttpTransport:
         *,
         params: Mapping[str, str | int | bool] | None = None,
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
+        files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | None = None,
     ) -> httpx.Response:
@@ -142,6 +143,8 @@ class HttpTransport:
             path: Путь, начинающийся с `/`.
             params: Query-параметры.
             json: Тело запроса в JSON.
+            files: Поля multipart-формы: имя поля → `(filename, content, content_type)`.
+                Нельзя сочетать с `json`.
             headers: Заголовки запроса (перекрывают заголовки по умолчанию).
             timeout: Таймаут на запрос; по умолчанию — из конфигурации.
 
@@ -149,12 +152,14 @@ class HttpTransport:
             Ответ `httpx.Response` со статусом 2xx.
 
         Raises:
-            ConfigurationError: некорректные параметры или URL.
+            ConfigurationError: некорректные параметры, URL или `json` вместе с `files`.
             TransportError: сетевая ошибка после всех попыток.
             ApiError: ответ с не-2xx статусом (наследники по статусу).
         """
         method = method.upper()
         self._validate_request_args(path, timeout)
+        if files is not None and json is not None:
+            raise ConfigurationError("Нельзя одновременно передавать json и files")
         url = self._base_url + path
         attempt = 0
         auth_refreshed = False
@@ -165,6 +170,7 @@ class HttpTransport:
                     url,
                     params=params,
                     json=json,
+                    files=files,
                     headers=headers,
                     timeout=timeout,
                 )
@@ -203,6 +209,7 @@ class HttpTransport:
         *,
         params: Mapping[str, str | int | bool] | None = None,
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
+        files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | None = None,
     ) -> Any:
@@ -215,6 +222,8 @@ class HttpTransport:
             path: Путь, начинающийся с `/`.
             params: Query-параметры.
             json: Тело запроса в JSON.
+            files: Поля multipart-формы: имя поля → `(filename, content, content_type)`;
+                нельзя сочетать с `json`.
             headers: Заголовки запроса.
             timeout: Таймаут на запрос.
 
@@ -232,6 +241,7 @@ class HttpTransport:
             path,
             params=params,
             json=json,
+            files=files,
             headers=headers,
             timeout=timeout,
         )
@@ -299,6 +309,7 @@ class HttpTransport:
         *,
         params: Mapping[str, str | int | bool] | None,
         json: Any,
+        files: Mapping[str, tuple[str, bytes, str]] | None,
         headers: Mapping[str, str] | None,
         timeout: float | None,
     ) -> tuple[httpx.Response, int | None]:
@@ -315,6 +326,7 @@ class HttpTransport:
                 url,
                 params=params,
                 json=json,
+                files=files,
                 headers=merged_headers,
                 timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
             )

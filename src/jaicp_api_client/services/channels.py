@@ -13,12 +13,11 @@ from jaicp_api_client.models.channel import (
     ChannelList,
     ChannelUpdate,
 )
-from jaicp_api_client.secrets import Secret
-from jaicp_api_client.services.projects import _validate_id, _validate_segment
-
-
-def _reveal(value: Secret | str) -> str:
-    return value.reveal() or "" if isinstance(value, Secret) else value
+from jaicp_api_client.validation import (
+    reveal_secret_value,
+    validate_path_segment,
+    validate_positive_id,
+)
 
 
 class ChannelService:
@@ -45,7 +44,7 @@ class ChannelService:
             ConfigurationError: неположительный `project_id`.
             ModelDecodeError: ответ не соответствует конверту `ChannelList`.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         data = await self._transport.request_json(
             "GET", "/api/v1/bot-channels", params={"projectId": project_id}
         )
@@ -61,7 +60,7 @@ class ChannelService:
         Returns:
             Канал.
         """
-        _validate_id(channel_id, "channel_id")
+        validate_positive_id(channel_id, "channel_id")
         data = await self._transport.request_json("GET", f"/api/v1/bot-channels/{channel_id}")
         return parse_into(Channel, data)
 
@@ -77,7 +76,7 @@ class ChannelService:
         Raises:
             ConfigurationError: недопустимое значение сегмента пути.
         """
-        segment = _validate_segment(bot_id, "bot_id")
+        segment = validate_path_segment(bot_id, "bot_id")
         data = await self._transport.request_json(
             "GET", f"/api/v1/bot-channels/{segment}/by-bot-id"
         )
@@ -93,7 +92,7 @@ class ChannelService:
         Returns:
             Созданный канал.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         if not payload.channel_type.strip():
             raise ConfigurationError("channel_type: значение не может быть пустым")
         data = await self._transport.request_json(
@@ -119,14 +118,12 @@ class ChannelService:
         Returns:
             Обновлённый канал.
         """
-        _validate_id(channel_id, "channel_id")
+        validate_positive_id(channel_id, "channel_id")
         if payload.channel_name is not None and not payload.channel_name.strip():
             raise ConfigurationError("channel_name: значение не может быть пустым")
         new_token: str | None = None
         if payload.access_token is not None:
-            new_token = _reveal(payload.access_token)
-            if not new_token:
-                raise ConfigurationError("access_token: значение не может быть пустым")
+            new_token = reveal_secret_value(payload.access_token, "access_token")
         current_data = await self._transport.request_json(
             "GET", f"/api/v1/bot-channels/{channel_id}"
         )
@@ -138,7 +135,7 @@ class ChannelService:
 
         token = new_token
         if token is None and current.access_token is not None:
-            token = _reveal(current.access_token) or None
+            token = current.access_token.reveal()
         if not token:
             raise ConfigurationError(
                 "access_token: у текущего канала нет токена, передайте access_token явно"
@@ -161,6 +158,6 @@ class ChannelService:
         Returns:
             Удалённый канал с `is_removed=True`.
         """
-        _validate_id(channel_id, "channel_id")
+        validate_positive_id(channel_id, "channel_id")
         data = await self._transport.request_json("DELETE", f"/api/v1/bot-channels/{channel_id}")
         return parse_into(Channel, data)

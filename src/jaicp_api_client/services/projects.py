@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.http.transport import HttpTransport
@@ -16,17 +15,7 @@ from jaicp_api_client.models.project import (
     ProjectList,
     ProjectUpdate,
 )
-
-
-def _validate_id(value: int, field: str) -> None:
-    if value <= 0:
-        raise ConfigurationError(f"{field}: значение должно быть положительным")
-
-
-def _validate_segment(value: str, field: str) -> str:
-    if not value.strip() or value in (".", "..") or "/" in value or "\\" in value:
-        raise ConfigurationError(f"{field}: недопустимое значение сегмента пути")
-    return quote(value, safe="")
+from jaicp_api_client.validation import validate_path_segment, validate_positive_id
 
 
 def _sort_key(field: ProjectSortField) -> Any:
@@ -113,7 +102,7 @@ class ProjectService:
         Returns:
             Проект.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         data = await self._transport.request_json("GET", f"/api/v1/projects/{project_id}")
         return parse_into(Project, data)
 
@@ -129,7 +118,7 @@ class ProjectService:
         Raises:
             ConfigurationError: недопустимое значение сегмента пути.
         """
-        segment = _validate_segment(short_name, "short_name")
+        segment = validate_path_segment(short_name, "short_name")
         data = await self._transport.request_json(
             "GET", f"/api/v1/projects/{segment}/by-project-short-name"
         )
@@ -161,7 +150,7 @@ class ProjectService:
         Returns:
             Обновлённый проект.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         data = await self._transport.request_json(
             "PUT",
             f"/api/v1/projects/{project_id}",
@@ -178,7 +167,7 @@ class ProjectService:
         Returns:
             Удалённый проект.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         data = await self._transport.request_json("DELETE", f"/api/v1/projects/{project_id}")
         return parse_into(Project, data)
 
@@ -192,7 +181,7 @@ class ProjectService:
         Returns:
             Новый проект.
         """
-        _validate_id(project_id, "project_id")
+        validate_positive_id(project_id, "project_id")
         if not name.strip():
             raise ConfigurationError("name: имя копии не может быть пустым")
         data = await self._transport.request_json(
