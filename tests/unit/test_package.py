@@ -43,3 +43,40 @@ def test_package_logger_has_null_handler() -> None:
 
     logger = logging.getLogger("jaicp_api_client")
     assert any(isinstance(handler, logging.NullHandler) for handler in logger.handlers)
+
+
+def test_r1_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "PublicClient",
+        "ProjectService",
+        "ChannelService",
+        "Secret",
+        "ModelDecodeError",
+        "Project",
+        "ProjectList",
+        "ProjectCreate",
+        "ProjectUpdate",
+        "Pagination",
+        "Channel",
+        "ChannelList",
+        "ChannelCreate",
+        "ChannelUpdate",
+        "RepositoryReference",
+        "ProjectSortField",
+        "KNOWN_CHANNEL_TYPES",
+        "REPOSITORY_AUTH_TYPES",
+        "BOT_CHANNELS_TYPES",
+        "CALLS_BOT_CHANNEL_TYPES",
+        "CLASSIFICATION_ALGORITHMS",
+        "PROJECT_CATEGORIES",
+        "ENVIRONMENTS",
+        "LOCALES",
+        "PROJECT_WARNINGS",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert {"Project", "Channel"} <= set(pkg.models.__all__)
+    assert {"ProjectService", "ChannelService"} <= set(pkg.services.__all__)

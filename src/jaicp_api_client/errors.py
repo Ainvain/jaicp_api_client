@@ -67,6 +67,19 @@ class ResponseDecodeError(JaicpError):
         self.url = mask_url(url)
 
 
+class ModelDecodeError(JaicpError):
+    """JSON-ответ 2xx не соответствует ожидаемой модели.
+
+    Сообщение содержит только имя модели, путь до поля и тип ошибки pydantic;
+    значения полей и исходный фрагмент ответа в него не попадают.
+    """
+
+    def __init__(self, message: str, *, model: str, field_path: str | None = None) -> None:
+        super().__init__(message)
+        self.model = model
+        self.field_path = field_path
+
+
 class ApiError(JaicpError):
     """Платформа вернула HTTP-статус, отличный от 2xx."""
 

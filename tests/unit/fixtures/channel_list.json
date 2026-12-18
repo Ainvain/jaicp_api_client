@@ -1,0 +1,174 @@
+{
+  "items": [
+    {
+      "id": 1001,
+      "botId": "demo-project-1001",
+      "channelName": "Demo project",
+      "channelType": "CHAT_WIDGET",
+      "isAutoDeploy": false,
+      "accessToken": "synthetic-secret-value",
+      "operatorChannelId": null,
+      "isRemoved": false,
+      "isAutoCreated": false,
+      "isBlocked": false,
+      "isCheckStatus": null,
+      "massMessagingRestricted": false,
+      "creationTime": "2026-01-15T10:00:00Z",
+      "modificationTime": "2026-01-15T10:00:00Z",
+      "createdBy": 1001,
+      "repositoryReference": {
+        "type": "BRANCH",
+        "value": "master"
+      },
+      "telephonyParams": {
+        "sipTrunkId": null,
+        "recordingEnabled": false,
+        "acceptIncoming": false,
+        "config": null
+      },
+      "chatWidgetScriptUrl": "https://example.invalid/hook",
+      "chatWidgetParams": {
+        "theme": "defaultv3",
+        "position": "right",
+        "percentage": 100,
+        "widgetOptions": {
+          "showLogo": false,
+          "logo": "synthetic",
+          "percentage": 100,
+          "headline": {
+            "show": false,
+            "text": "synthetic"
+          },
+          "names": {
+            "show": false,
+            "assistantName": "synthetic",
+            "userName": "synthetic",
+            "operatorDefaultName": null
+          },
+          "sendBtn": {
+            "show": false
+          },
+          "blockForm": {
+            "show": false
+          },
+          "avatar": {
+            "show": false,
+            "assistantAvatarUrl": "synthetic",
+            "operatorAvatarUrl": "synthetic",
+            "size": 24,
+            "userAvatarUrl": "synthetic"
+          },
+          "linkPreview": {
+            "show": true
+          },
+          "fileUpload": {
+            "show": false,
+            "uploadErrorMessage": "synthetic",
+            "tooBigFileMessage": "synthetic"
+          },
+          "position": "right",
+          "involvement": {
+            "enabled": false,
+            "events": []
+          },
+          "sessionByUserMessage": {
+            "show": false,
+            "welcomemessage": "synthetic",
+            "delay": 0,
+            "buttonsShow": false,
+            "buttons": []
+          },
+          "positionOffset": {
+            "bottom": 24,
+            "right": 24
+          },
+          "palette": {
+            "headlineBackgroundColor": "synthetic",
+            "headlineTextColor": "dark",
+            "chatBackgroundColor": "synthetic",
+            "chatBackgroundOpacity": 100,
+            "userMessageBackgroundColor": "synthetic",
+            "userMessageTextColor": "dark",
+            "botMessageBackgroundColor": "synthetic",
+            "botMessageTextColor": "dark",
+            "formButtonsColor": "synthetic",
+            "formTextColor": "synthetic",
+            "avatar": null
+          },
+          "font": "Roboto",
+          "sizes": {
+            "font": "small",
+            "avatar": "big"
+          },
+          "buttonsSamePlace": false,
+          "soundNotification": {
+            "option": "none",
+            "sound": ""
+          },
+          "embedmentContainer": {
+            "id": "1001",
+            "enabled": false
+          },
+          "showCloseButton": false,
+          "showSpinner": true,
+          "hidePoweredByJustAI": false,
+          "copySource": null,
+          "captions": {
+            "inputPlaceholder": "synthetic"
+          },
+          "bubble": {
+            "show": false,
+            "delay": 1,
+            "bubbletext": "synthetic",
+            "mobileBubbletext": "synthetic"
+          },
+          "isAutoDeploy": null
+        }
+      },
+      "webhookUrl": "https://example.invalid/hook",
+      "verifyToken": null,
+      "applicationToken": null,
+      "customData": null,
+      "jaicfChannelId": null
+    },
+    {
+      "id": 1001,
+      "botId": "demo-project-1001",
+      "channelName": "Demo project",
+      "channelType": "CHAT_API",
+      "isAutoDeploy": false,
+      "accessToken": "synthetic-secret-value",
+      "operatorChannelId": null,
+      "isRemoved": false,
+      "isAutoCreated": false,
+      "isBlocked": false,
+      "isCheckStatus": null,
+      "massMessagingRestricted": false,
+      "creationTime": "2026-01-15T10:00:00Z",
+      "modificationTime": "2026-01-15T10:00:00Z",
+      "createdBy": 1001,
+      "repositoryReference": {
+        "type": "BRANCH",
+        "value": "master"
+      },
+      "telephonyParams": {
+        "sipTrunkId": null,
+        "recordingEnabled": false,
+        "acceptIncoming": false,
+        "config": null
+      },
+      "chatWidgetScriptUrl": null,
+      "chatWidgetParams": {
+        "theme": "defaultv3",
+        "position": "right",
+        "percentage": 100,
+        "widgetOptions": null
+      },
+      "webhookUrl": "https://example.invalid/hook",
+      "verifyToken": null,
+      "applicationToken": null,
+      "customData": "synthetic",
+      "jaicfChannelId": null
+    }
+  ]
+}

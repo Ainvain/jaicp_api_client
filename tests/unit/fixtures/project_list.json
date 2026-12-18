@@ -1,0 +1,270 @@
+{
+  "projects": [
+    {
+      "id": 1001,
+      "name": "Demo project",
+      "shortName": "demo-project",
+      "botChannelsType": "CHAT_BOT",
+      "lastModificationTime": "2026-01-15T10:00:00Z",
+      "tagLabels": [],
+      "repository": {
+        "url": null,
+        "login": null,
+        "authType": null,
+        "justAiKey": null
+      },
+      "botChannels": [
+        {
+          "id": 1001,
+          "channelType": "TEST_WIDGET",
+          "botserverBotId": "synthetic"
+        },
+        {
+          "id": 1001,
+          "channelType": "CHAT_API",
+          "botserverBotId": "synthetic"
+        },
+        {
+          "id": 1001,
+          "channelType": "CHAT_WIDGET",
+          "botserverBotId": "synthetic"
+        }
+      ],
+      "product": "botadmin",
+      "sessionCount": 0,
+      "description": null,
+      "language": "RU",
+      "defaultBranch": "master",
+      "contentDirectory": ".",
+      "operatorChannelId": null,
+      "reportParameters": null,
+      "projectCategory": null,
+      "cleanup": {
+        "dialogs": false,
+        "olderThenDays": null
+      },
+      "environment": null,
+      "templateName": "demo-template",
+      "warnings": null,
+      "telephonyParams": {
+        "callsBotChannelsType": null,
+        "voiceUniqueName": null
+      },
+      "projectSettingsData": {
+        "language": "ru",
+        "spellingCorrection": false,
+        "classificationAlgorithm": "sts",
+        "timezone": "UTC",
+        "extendedSettings": {
+          "classificationAlgorithmVersion": null,
+          "patternsEnabled": null,
+          "tokenizerEngine": "mystem",
+          "stsSettings": null,
+          "cnnSettings": null,
+          "classicMLSettings": null,
+          "logregSettings": null,
+          "dictionaryAutogeneration": null,
+          "luceneAnalyzer": null,
+          "shareIntents": null,
+          "shareEntities": null,
+          "disableHieroglyphicsTokenization": null,
+          "allowedPatterns": null,
+          "useShared": false,
+          "zflPatternsEnabled": null,
+          "zflExtractorTimeLimit": null,
+          "modelId": null,
+          "modelIdForExternalUsage": null,
+          "mlp": null,
+          "externalNluSettings": null
+        },
+        "shared": false,
+        "validation": {
+          "phraseValidationEnabled": true,
+          "answerValidationEnabled": true,
+          "phraseValidationThreshold": 0.5,
+          "answerValidationThreshold": 0.8
+        }
+      },
+      "jaicf": {
+        "isJaicfProject": false,
+        "webHookUrl": null,
+        "externalBotToken": null
+      },
+      "resteriskAcceptIncoming": false
+    },
+    {
+      "id": 1001,
+      "name": "Demo project",
+      "shortName": "demo-project",
+      "botChannelsType": "CHAT_BOT",
+      "lastModificationTime": "2026-01-15T10:00:00Z",
+      "tagLabels": [],
+      "repository": {
+        "url": null,
+        "login": null,
+        "authType": null,
+        "justAiKey": null
+      },
+      "botChannels": [
+        {
+          "id": 1001,
+          "channelType": "TEST_WIDGET",
+          "botserverBotId": "synthetic"
+        }
+      ],
+      "product": "botadmin",
+      "sessionCount": 0,
+      "description": "",
+      "language": "EN",
+      "defaultBranch": "master",
+      "contentDirectory": ".",
+      "operatorChannelId": null,
+      "reportParameters": null,
+      "projectCategory": null,
+      "cleanup": {
+        "dialogs": false,
+        "olderThenDays": null
+      },
+      "environment": null,
+      "templateName": "demo-template",
+      "warnings": null,
+      "telephonyParams": {
+        "callsBotChannelsType": null,
+        "voiceUniqueName": null
+      },
+      "projectSettingsData": {
+        "language": "ru",
+        "spellingCorrection": false,
+        "classificationAlgorithm": "regression",
+        "timezone": "UTC",
+        "extendedSettings": {
+          "classificationAlgorithmVersion": null,
+          "patternsEnabled": null,
+          "tokenizerEngine": "mystem",
+          "stsSettings": null,
+          "cnnSettings": null,
+          "classicMLSettings": null,
+          "logregSettings": null,
+          "dictionaryAutogeneration": null,
+          "luceneAnalyzer": null,
+          "shareIntents": null,
+          "shareEntities": null,
+          "disableHieroglyphicsTokenization": null,
+          "allowedPatterns": null,
+          "useShared": false,
+          "zflPatternsEnabled": null,
+          "zflExtractorTimeLimit": null,
+          "modelId": null,
+          "modelIdForExternalUsage": null,
+          "mlp": null,
+          "externalNluSettings": null
+        },
+        "shared": false,
+        "validation": {
+          "phraseValidationEnabled": false,
+          "answerValidationEnabled": false,
+          "phraseValidationThreshold": 0.5,
+          "answerValidationThreshold": 0.8
+        }
+      },
+      "jaicf": {
+        "isJaicfProject": false,
+        "webHookUrl": null,
+        "externalBotToken": null
+      },
+      "resteriskAcceptIncoming": false
+    },
+    {
+      "id": 1001,
+      "name": "Demo project",
+      "shortName": "demo-project",
+      "botChannelsType": "CHAT_BOT",
+      "lastModificationTime": "2026-01-15T10:00:00Z",
+      "tagLabels": [],
+      "repository": {
+        "url": null,
+        "login": null,
+        "authType": null,
+        "justAiKey": null
+      },
+      "botChannels": [
+        {
+          "id": 1001,
+          "channelType": "TEST_WIDGET",
+          "botserverBotId": "synthetic"
+        },
+        {
+          "id": 1001,
+          "channelType": "CHAT_API",
+          "botserverBotId": "synthetic"
+        }
+      ],
+      "product": "botadmin",
+      "sessionCount": 0,
+      "description": null,
+      "language": "EN",
+      "defaultBranch": "master",
+      "contentDirectory": ".",
+      "operatorChannelId": null,
+      "reportParameters": null,
+      "projectCategory": null,
+      "cleanup": {
+        "dialogs": false,
+        "olderThenDays": null
+      },
+      "environment": null,
+      "templateName": "demo-template",
+      "warnings": null,
+      "telephonyParams": {
+        "callsBotChannelsType": null,
+        "voiceUniqueName": null
+      },
+      "projectSettingsData": {
+        "language": "ru",
+        "spellingCorrection": false,
+        "classificationAlgorithm": "sts",
+        "timezone": "UTC",
+        "extendedSettings": {
+          "classificationAlgorithmVersion": 1.0,
+          "patternsEnabled": null,
+          "tokenizerEngine": "mystem",
+          "stsSettings": null,
+          "cnnSettings": null,
+          "classicMLSettings": null,
+          "logregSettings": null,
+          "dictionaryAutogeneration": null,
+          "luceneAnalyzer": null,
+          "shareIntents": null,
+          "shareEntities": null,
+          "disableHieroglyphicsTokenization": null,
+          "allowedPatterns": null,
+          "useShared": false,
+          "zflPatternsEnabled": null,
+          "zflExtractorTimeLimit": null,
+          "modelId": null,
+          "modelIdForExternalUsage": null,
+          "mlp": null,
+          "externalNluSettings": null
+        },
+        "shared": false,
+        "validation": {
+          "phraseValidationEnabled": true,
+          "answerValidationEnabled": true,
+          "phraseValidationThreshold": 0.5,
+          "answerValidationThreshold": 0.8
+        }
+      },
+      "jaicf": {
+        "isJaicfProject": false,
+        "webHookUrl": null,
+        "externalBotToken": null
+      },
+      "resteriskAcceptIncoming": false
+    }
+  ],
+  "paging": {
+    "pageNum": 0,
+    "pageSize": 20,
+    "totalCount": 3
+  }
+}

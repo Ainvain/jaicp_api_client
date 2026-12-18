@@ -7,6 +7,7 @@ from jaicp_api_client.errors import (
     ApiError,
     AuthenticationError,
     JaicpError,
+    ModelDecodeError,
     NotFoundError,
     RateLimitError,
     ResponseDecodeError,
@@ -131,3 +132,23 @@ def test_rate_limit_ignores_non_finite_retry_after(value: str) -> None:
 
     assert isinstance(error, RateLimitError)
     assert error.retry_after is None
+
+
+def test_model_decode_error_exposes_model_and_path() -> None:
+    exc = ModelDecodeError(
+        "Ответ не соответствует модели Project: поле id — int_parsing",
+        model="Project",
+        field_path="id",
+    )
+
+    assert isinstance(exc, JaicpError)
+    assert exc.model == "Project"
+    assert exc.field_path == "id"
+    assert "Project" in str(exc)
+    assert "id" in str(exc)
+
+
+def test_model_decode_error_allows_missing_field_path() -> None:
+    exc = ModelDecodeError("Ответ не соответствует модели ChannelList", model="ChannelList")
+
+    assert exc.field_path is None

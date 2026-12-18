@@ -2,12 +2,14 @@
 
 import logging
 
+from jaicp_api_client.client import PublicClient
 from jaicp_api_client.config import JaicpConfig
 from jaicp_api_client.errors import (
     ApiError,
     AuthenticationError,
     ConfigurationError,
     JaicpError,
+    ModelDecodeError,
     NotFoundError,
     RateLimitError,
     ResponseDecodeError,
@@ -17,6 +19,31 @@ from jaicp_api_client.errors import (
 )
 from jaicp_api_client.http.auth import Auth, BearerAuth, WebSessionAuth
 from jaicp_api_client.http.transport import HttpTransport
+from jaicp_api_client.models import (
+    BOT_CHANNELS_TYPES,
+    CALLS_BOT_CHANNEL_TYPES,
+    CLASSIFICATION_ALGORITHMS,
+    ENVIRONMENTS,
+    KNOWN_CHANNEL_TYPES,
+    LOCALES,
+    PROJECT_CATEGORIES,
+    PROJECT_WARNINGS,
+    REPOSITORY_AUTH_TYPES,
+    Channel,
+    ChannelCreate,
+    ChannelList,
+    ChannelUpdate,
+    Pagination,
+    Project,
+    ProjectCreate,
+    ProjectList,
+    ProjectSettings,
+    ProjectSortField,
+    ProjectUpdate,
+    RepositoryReference,
+)
+from jaicp_api_client.secrets import Secret
+from jaicp_api_client.services import ChannelService, ProjectService
 from jaicp_api_client.version import __version__
 
 # Библиотека не настраивает корневой логгер: сообщения не выводятся, пока приложение
@@ -24,17 +51,43 @@ from jaicp_api_client.version import __version__
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
+    "BOT_CHANNELS_TYPES",
+    "CALLS_BOT_CHANNEL_TYPES",
+    "CLASSIFICATION_ALGORITHMS",
+    "ENVIRONMENTS",
+    "KNOWN_CHANNEL_TYPES",
+    "LOCALES",
+    "PROJECT_CATEGORIES",
+    "PROJECT_WARNINGS",
+    "REPOSITORY_AUTH_TYPES",
     "ApiError",
     "Auth",
     "AuthenticationError",
     "BearerAuth",
+    "Channel",
+    "ChannelCreate",
+    "ChannelList",
+    "ChannelService",
+    "ChannelUpdate",
     "ConfigurationError",
     "HttpTransport",
     "JaicpConfig",
     "JaicpError",
+    "ModelDecodeError",
     "NotFoundError",
+    "Pagination",
+    "Project",
+    "ProjectCreate",
+    "ProjectList",
+    "ProjectService",
+    "ProjectSettings",
+    "ProjectSortField",
+    "ProjectUpdate",
+    "PublicClient",
     "RateLimitError",
+    "RepositoryReference",
     "ResponseDecodeError",
+    "Secret",
     "ServerError",
     "TransportError",
     "WebSessionAuth",

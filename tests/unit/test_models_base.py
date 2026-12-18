@@ -1,0 +1,70 @@
+"""Тесты базовой модели API и разбора JSON в модель."""
+
+from __future__ import annotations
+
+import pytest
+
+from jaicp_api_client.errors import ModelDecodeError
+from jaicp_api_client.models.base import ApiModel, parse_into
+
+
+class _Item(ApiModel):
+    short_name: str
+    nested: int | None = None
+
+
+def test_accepts_camel_case_and_snake_case() -> None:
+    by_alias = _Item.model_validate({"shortName": "demo"})
+    by_name = _Item.model_validate({"short_name": "demo"})
+
+    assert by_alias == _Item(short_name="demo")
+    assert by_name == _Item(short_name="demo")
+
+
+def test_keeps_unknown_fields() -> None:
+    item = _Item.model_validate({"shortName": "demo", "extraField": {"a": 1}})
+
+    assert item.model_extra == {"extraField": {"a": 1}}
+
+
+def test_dump_uses_aliases_and_skips_unset() -> None:
+    payload = _Item(short_name="demo").model_dump(by_alias=True, exclude_unset=True)
+
+    assert payload == {"shortName": "demo"}
+
+
+def test_parse_into_returns_model() -> None:
+    item = parse_into(_Item, {"shortName": "demo", "nested": 2})
+
+    assert item == _Item(short_name="demo", nested=2)
+
+
+def test_parse_into_converts_validation_error_without_value() -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_into(_Item, {"shortName": 123})
+
+    error = exc_info.value
+    assert error.model == "_Item"
+    assert error.field_path == "shortName"
+    assert "_Item" in str(error)
+    assert "shortName" in str(error)
+    assert "string_type" in str(error)
+
+
+def test_parse_into_rejects_non_object_without_field_path() -> None:
+    for bad in ("text", [], None, 42):
+        with pytest.raises(ModelDecodeError) as exc_info:
+            parse_into(_Item, bad)
+
+        assert exc_info.value.field_path is None
+        assert "text" not in str(exc_info.value)
+
+
+def test_model_decode_error_does_not_leak_secret_value() -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_into(
+            _Item,
+            {"shortName": "ok", "nested": "secret-value-xyz"},
+        )
+
+    assert "secret-value-xyz" not in str(exc_info.value)
