@@ -1,0 +1,30 @@
+git_exclude/
+
+# Окружение и кеши
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Сборка и упаковка
+build/
+dist/
+*.egg-info/
+
+# Секреты и артефакты анализа
+.env
+.env.*
+*.har
+*.pem
+*.key
+
+# Локальные файлы инструментов
+.idea/
+.vscode/
+.DS_Store
+uv.lock
