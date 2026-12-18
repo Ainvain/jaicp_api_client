@@ -7,6 +7,7 @@
 - Два несовместимых контура: unified API token (Bearer) и веб-сессия (cookie + `x-xsrf-token` на POST). Смешивать их в одном запросе нельзя. — проверено
 - Bearer принимается только публичными `/api/v1/*`. На `/restapi/*` и `/api/editorbe/*` он даёт 401. — проверено
 - Веб-сессия: `POST /api/accountsadmin/public/authorization/login` с `{email, password}` возвращает Set-Cookie. Проверка сессии — `GET /api/accountsadmin/c/authorization/check-authorized`, выход — `POST /api/accountsadmin/c/authorization/logout`. — проверено
+- Имя cookie с XSRF-токеном (`XSRF-TOKEN`) и точный формат тела ответа логина — требует проверки E2E-пробой на целевом инстансе. — требует проверки
 - Сессия привязана к последнему использованному аккаунту; для автоматизации нужна отдельная учётная запись, иначе работа человека в вебе ломает сессию агента. — проверено
 - OAuth PKCE (`/c/extension`) — альтернативный вход для инструментов с браузером; для headless-клиента основной путь — логин по email/паролю. — требует проверки
 

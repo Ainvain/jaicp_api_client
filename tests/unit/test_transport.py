@@ -1,0 +1,609 @@
+"""Проверки HttpTransport (базовый режим: запросы, заголовки, JSON, клиент)."""
+
+import logging
+import ssl
+from pathlib import Path
+
+import httpx
+import pytest
+
+from jaicp_api_client.config import JaicpConfig
+from jaicp_api_client.errors import (
+    AuthenticationError,
+    ConfigurationError,
+    NotFoundError,
+    ResponseDecodeError,
+    ServerError,
+    TransportError,
+)
+from jaicp_api_client.http.auth import Auth, BearerAuth, WebSessionAuth
+from jaicp_api_client.http.transport import HttpTransport
+
+BASE = "https://jaicp.example"
+TOKEN = "bearer-secret-token"
+EMAIL = "tester@example.test"
+WEB_PASS = "web-session-secret"
+
+
+def _config(**kwargs: object) -> JaicpConfig:
+    return JaicpConfig(base_url=BASE, **kwargs)  # type: ignore[arg-type]
+
+
+def _ext_client(handler: object, *, base_url: str = BASE) -> httpx.AsyncClient:
+    transport = httpx.MockTransport(handler)  # type: ignore[arg-type]
+    return httpx.AsyncClient(transport=transport, base_url=base_url)
+
+
+def _transport(handler: object, **kwargs: object) -> tuple[HttpTransport, httpx.AsyncClient]:
+    client = _ext_client(handler)
+    transport = HttpTransport(
+        base_url=BASE,
+        config=kwargs.pop("config", _config()),  # type: ignore[arg-type]
+        client=client,
+        **kwargs,  # type: ignore[arg-type]
+    )
+    return transport, client
+
+
+async def test_from_config_resolves_contours() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200)
+
+    config = JaicpConfig(
+        base_url="https://public.example",
+        web_base_url="https://web.example",
+        chat_base_url="https://chat.example",
+    )
+    for contour, expected in [
+        ("public", "https://public.example/api/v1/x"),
+        ("web", "https://web.example/api/v1/x"),
+        ("chat", "https://chat.example/api/v1/x"),
+    ]:
+        async with _ext_client(handler, base_url=expected) as client:
+            transport = HttpTransport.from_config(config, contour=contour, client=client)  # type: ignore[arg-type]
+            await transport.request("GET", "/api/v1/x")
+    assert seen == [
+        "https://public.example/api/v1/x",
+        "https://web.example/api/v1/x",
+        "https://chat.example/api/v1/x",
+    ]
+
+
+async def test_from_config_web_falls_back_to_base_url() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200)
+
+    config = JaicpConfig(base_url="https://public.example")
+    async with _ext_client(handler, base_url="https://public.example") as client:
+        transport = HttpTransport.from_config(config, contour="web", client=client)
+        await transport.request("GET", "/restapi/x")
+
+    assert seen == ["https://public.example/restapi/x"]
+
+
+def test_from_config_chat_requires_chat_base_url() -> None:
+    with pytest.raises(ConfigurationError):
+        HttpTransport.from_config(_config(), contour="chat")
+
+
+async def test_explicit_base_url_wins_over_config() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(200)
+
+    config = JaicpConfig(base_url="https://config.example")
+    async with _ext_client(handler, base_url="https://explicit.example") as client:
+        transport = HttpTransport(base_url="https://explicit.example", config=config, client=client)
+        await transport.request("GET", "/ping")
+
+    assert seen == ["https://explicit.example/ping"]
+
+
+async def test_rejects_bad_path_and_timeout() -> None:
+    transport, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        with pytest.raises(ConfigurationError):
+            await transport.request("GET", "no-slash")
+        with pytest.raises(ConfigurationError):
+            await transport.request("GET", "/x", timeout=0)
+
+
+async def test_method_is_uppercased_and_headers_merged() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200)
+
+    transport, client = _transport(
+        handler, default_headers={"X-Default": "d", "X-Override": "default"}
+    )
+    async with client:
+        await transport.request(
+            "get",
+            "/api/v1/projects",
+            headers={"X-Override": "request", "X-Req": "r"},
+        )
+
+    assert captured[0].method == "GET"
+    assert captured[0].headers["X-Default"] == "d"
+    assert captured[0].headers["X-Override"] == "request"
+    assert captured[0].headers["X-Req"] == "r"
+    assert captured[0].headers["Accept"] == "application/json"
+    assert captured[0].headers["User-Agent"].startswith("jaicp-api-client/")
+
+
+async def test_bearer_auth_header_is_applied() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200)
+
+    transport, client = _transport(handler, auth=BearerAuth(TOKEN))
+    async with client:
+        await transport.request("GET", "/api/v1/projects")
+
+    assert captured[0].headers["Authorization"] == f"Bearer {TOKEN}"
+
+
+async def test_web_session_login_cookie_lands_in_first_request() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.url.path.endswith("/authorization/login"):
+            return httpx.Response(200, headers={"set-cookie": "SESSION=sess-1; Path=/"})
+        return httpx.Response(200)
+
+    auth = WebSessionAuth(EMAIL, WEB_PASS)
+    transport, client = _transport(handler, auth=auth)
+    async with client:
+        await transport.request("GET", "/api/editorbe/x")
+
+    assert len(calls) == 2
+    assert calls[0].url.path.endswith("/authorization/login")
+    assert "SESSION=sess-1" in calls[1].headers["Cookie"]
+
+
+async def test_own_client_receives_config_options(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import certifi
+
+    ca = tmp_path / "ca.pem"
+    ca.write_text(Path(certifi.where()).read_text())
+    captured: dict[str, object] = {}
+    real_client = httpx.AsyncClient
+
+    def fake_client(**kwargs: object) -> httpx.AsyncClient:
+        captured.update(kwargs)
+        return real_client(transport=httpx.MockTransport(lambda request: httpx.Response(200)))
+
+    monkeypatch.setattr("jaicp_api_client.http.transport.httpx.AsyncClient", fake_client)
+    config = JaicpConfig(
+        base_url=BASE,
+        ca_bundle=ca,
+        proxy="http://proxy.example:8080",
+        connect_timeout=1.0,
+        read_timeout=2.0,
+        write_timeout=3.0,
+        pool_timeout=4.0,
+    )
+    transport = HttpTransport(base_url=BASE, config=config)
+    try:
+        assert captured["base_url"] == BASE
+        assert isinstance(captured["verify"], ssl.SSLContext)
+        assert captured["proxy"] == "http://proxy.example:8080"
+        assert captured["trust_env"] is True
+        assert captured["follow_redirects"] is False
+        assert captured["timeout"] == httpx.Timeout(2.0, connect=1.0, write=3.0, pool=4.0)
+    finally:
+        await transport.aclose()
+
+
+async def test_external_client_is_not_closed() -> None:
+    _, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        transport = HttpTransport(base_url=BASE, config=_config(), client=client)
+        await transport.aclose()
+        assert client.is_closed is False
+
+
+async def test_own_client_closes_on_context_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    created: list[httpx.AsyncClient] = []
+    real_client = httpx.AsyncClient
+
+    def fake_client(**kwargs: object) -> httpx.AsyncClient:
+        client = real_client(transport=httpx.MockTransport(lambda request: httpx.Response(200)))
+        created.append(client)
+        return client
+
+    monkeypatch.setattr("jaicp_api_client.http.transport.httpx.AsyncClient", fake_client)
+    async with HttpTransport(base_url=BASE, config=_config()):
+        pass
+    assert created[0].is_closed is True
+
+
+async def test_request_json_returns_parsed_json() -> None:
+    transport, client = _transport(
+        lambda request: httpx.Response(200, json={"projects": [{"id": 1}]})
+    )
+    async with client:
+        data = await transport.request_json("GET", "/api/v1/projects")
+
+    assert data == {"projects": [{"id": 1}]}
+
+
+async def test_request_json_returns_none_for_204_and_empty_body() -> None:
+    transport, client = _transport(lambda request: httpx.Response(204))
+    async with client:
+        assert await transport.request_json("DELETE", "/api/v1/projects/1") is None
+
+    transport2, client2 = _transport(lambda request: httpx.Response(200, content=b""))
+    async with client2:
+        assert await transport2.request_json("GET", "/api/v1/projects") is None
+
+
+async def test_request_json_raises_on_invalid_json() -> None:
+    transport, client = _transport(lambda request: httpx.Response(200, content=b"not-json"))
+    async with client:
+        with pytest.raises(ResponseDecodeError):
+            await transport.request_json("GET", "/api/v1/projects")
+
+
+async def test_non_2xx_raises_mapped_error() -> None:
+    transport, client = _transport(lambda request: httpx.Response(404, content=b"missing"))
+    async with client:
+        with pytest.raises(NotFoundError) as info:
+            await transport.request("GET", "/api/v1/projects/999")
+
+    assert info.value.status_code == 404
+    assert info.value.body == "missing"
+
+
+async def test_invalid_url_is_configuration_error() -> None:
+    transport, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        with pytest.raises(ConfigurationError):
+            await transport.request("GET", "/bad\x00path")
+
+
+async def test_debug_log_masks_query_token(caplog: pytest.LogCaptureFixture) -> None:
+    transport, client = _transport(lambda request: httpx.Response(200, json={}))
+    caplog.set_level(logging.DEBUG, logger="jaicp_api_client.http.transport")
+    async with client:
+        await transport.request("GET", "/api/v1/projects", params={"token": "secret-value"})
+
+    combined = "\n".join(record.getMessage() for record in caplog.records)
+    assert "secret-value" not in combined
+    assert "token=***" in combined
+    assert "GET" in combined
+
+
+# --- Ретраи и повтор после 401 ---
+
+
+class _StubAuth(Auth):
+    def __init__(self) -> None:
+        self.refresh_calls: list[int | None] = []
+        self.refresh_result = True
+        self.attempt = 0
+
+    async def ensure_session(self, client: httpx.AsyncClient) -> int | None:
+        return 1
+
+    def apply(self, request: httpx.Request) -> None:
+        request.headers["X-Attempt"] = str(self.attempt)
+
+    async def refresh(self, client: httpx.AsyncClient, *, generation: int | None) -> bool:
+        self.refresh_calls.append(generation)
+        self.attempt += 1
+        return self.refresh_result
+
+
+def _recording_transport(
+    handler: object, **kwargs: object
+) -> tuple[HttpTransport, httpx.AsyncClient, list[float]]:
+    delays: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        delays.append(seconds)
+
+    config = kwargs.pop("config", None) or _config(max_retries=2, retry_backoff=0.5)
+    transport, client = _transport(handler, config=config, sleep=sleep, **kwargs)
+    return transport, client, delays
+
+
+async def test_idempotent_retry_on_network_error_uses_exponential_backoff() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise httpx.ConnectError("boom", request=request)
+        return httpx.Response(200, json={"ok": True})
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        response = await transport.request("GET", "/api/v1/projects")
+
+    assert response.status_code == 200
+    assert attempts == 3
+    assert delays == [0.5, 1.0]
+
+
+async def test_idempotent_retry_on_503() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(503 if attempts < 2 else 200)
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        response = await transport.request("GET", "/api/v1/projects")
+
+    assert response.status_code == 200
+    assert attempts == 2
+    assert delays == [0.5]
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS", "PUT", "DELETE"])
+async def test_idempotent_methods_are_retried(method: str) -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(502)
+        return httpx.Response(200)
+
+    transport, client, _ = _recording_transport(handler)
+    async with client:
+        await transport.request(method, "/x")
+
+    assert attempts == 2
+
+
+async def test_network_error_after_retries_raises_transport_error_with_masked_url() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ConnectError("boom", request=request)
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        with pytest.raises(TransportError) as info:
+            await transport.request("GET", "/api/v1/projects", params={"token": "s3cr3t"})
+
+    assert attempts == 3
+    assert delays == [0.5, 1.0]
+    assert "s3cr3t" not in info.value.url
+    assert "s3cr3t" not in str(info.value)
+
+
+async def test_503_after_retries_raises_server_error() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(503, content=b"down")
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        with pytest.raises(ServerError):
+            await transport.request("GET", "/api/v1/projects")
+
+    assert attempts == 3
+    assert delays == [0.5, 1.0]
+
+
+async def test_zero_max_retries_makes_single_attempt_without_sleep() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ConnectError("boom", request=request)
+
+    transport, client, delays = _recording_transport(handler, config=_config(max_retries=0))
+    async with client:
+        with pytest.raises(TransportError):
+            await transport.request("GET", "/x")
+
+    assert attempts == 1
+    assert delays == []
+
+
+async def test_post_is_not_retried_on_network_error() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ConnectError("boom", request=request)
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        with pytest.raises(TransportError):
+            await transport.request("POST", "/x", json={"a": 1})
+
+    assert attempts == 1
+    assert delays == []
+
+
+async def test_post_is_not_retried_on_503() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(503)
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        with pytest.raises(ServerError):
+            await transport.request("POST", "/x", json={"a": 1})
+
+    assert attempts == 1
+    assert delays == []
+
+
+async def test_401_triggers_refresh_and_rebuilds_request() -> None:
+    auth = _StubAuth()
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(401 if len(captured) == 1 else 200)
+
+    transport, client, _ = _recording_transport(handler, auth=auth)
+    async with client:
+        response = await transport.request("GET", "/api/v1/projects")
+
+    assert response.status_code == 200
+    assert len(captured) == 2
+    assert auth.refresh_calls == [1]
+    assert captured[0].headers["X-Attempt"] == "0"
+    assert captured[1].headers["X-Attempt"] == "1"
+
+
+async def test_401_refresh_happens_only_once_and_then_raises() -> None:
+    auth = _StubAuth()
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(401, content=b"denied")
+
+    transport, client, _ = _recording_transport(handler, auth=auth)
+    async with client:
+        with pytest.raises(AuthenticationError):
+            await transport.request("GET", "/api/v1/projects")
+
+    assert attempts == 2
+    assert auth.refresh_calls == [1]
+
+
+async def test_401_refresh_rebuilds_post_with_new_cookie_and_xsrf() -> None:
+    login_count = 0
+    action_headers: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal login_count
+        if request.url.path.endswith("/authorization/login"):
+            login_count += 1
+            n = login_count
+            return httpx.Response(
+                200,
+                headers=[
+                    ("set-cookie", f"SESSION=sess-{n}; Path=/"),
+                    ("set-cookie", f"XSRF-TOKEN=xsrf-{n}; Path=/"),
+                ],
+            )
+        action_headers.append(request)
+        if len(action_headers) == 1:
+            return httpx.Response(401)
+        return httpx.Response(200, json={"ok": True})
+
+    auth = WebSessionAuth(EMAIL, WEB_PASS)
+    transport, client, _ = _recording_transport(handler, auth=auth)
+    async with client:
+        response = await transport.request("POST", "/api/editorbe/action", json={"a": 1})
+
+    assert response.status_code == 200
+    assert login_count == 2
+    assert len(action_headers) == 2
+    assert "SESSION=sess-2" in action_headers[1].headers["Cookie"]
+    assert action_headers[1].headers["x-xsrf-token"] == "xsrf-2"
+
+
+async def test_401_refresh_works_for_post_without_spending_retry_budget() -> None:
+    auth = _StubAuth()
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(401 if attempts == 1 else 200)
+
+    transport, client, delays = _recording_transport(
+        handler, auth=auth, config=_config(max_retries=0)
+    )
+    async with client:
+        response = await transport.request("POST", "/x", json={})
+
+    assert response.status_code == 200
+    assert attempts == 2
+    assert delays == []
+
+
+def test_invalid_ca_bundle_file_raises_configuration_error(tmp_path) -> None:
+    ca = tmp_path / "bad-ca.pem"
+    ca.write_text("not a pem")
+
+    with pytest.raises(ConfigurationError):
+        HttpTransport(base_url=BASE, config=_config(ca_bundle=ca))
+
+
+async def test_500_is_not_retried() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(500)
+
+    transport, client, delays = _recording_transport(handler)
+    async with client:
+        with pytest.raises(ServerError):
+            await transport.request("GET", "/x")
+
+    assert attempts == 1
+    assert delays == []
+
+
+async def test_504_is_retried() -> None:
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(504 if attempts == 1 else 200)
+
+    transport, client, _ = _recording_transport(handler)
+    async with client:
+        response = await transport.request("GET", "/x")
+
+    assert response.status_code == 200
+    assert attempts == 2
+
+
+async def test_per_request_timeout_is_forwarded() -> None:
+    seen: list[dict[str, float]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.extensions["timeout"]))
+        return httpx.Response(200)
+
+    transport, client, _ = _recording_transport(handler)
+    async with client:
+        await transport.request("GET", "/x", timeout=1.5)
+
+    assert seen and all(value == 1.5 for value in seen[0].values())

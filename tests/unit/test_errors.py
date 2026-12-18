@@ -1,0 +1,133 @@
+"""Проверки иерархии ошибок и маскирования URL."""
+
+import httpx
+import pytest
+
+from jaicp_api_client.errors import (
+    ApiError,
+    AuthenticationError,
+    JaicpError,
+    NotFoundError,
+    RateLimitError,
+    ResponseDecodeError,
+    ServerError,
+    TransportError,
+    api_error_from_response,
+    mask_url,
+)
+
+
+def _response(
+    status: int, *, headers: dict[str, str] | None = None, body: str = ""
+) -> httpx.Response:
+    request = httpx.Request("GET", "https://jaicp.example/api/v1/projects?token=secret")
+    return httpx.Response(status, request=request, headers=headers, content=body.encode())
+
+
+def test_mask_url_hides_query_values_and_fragment() -> None:
+    masked = mask_url("https://jaicp.example/api?token=secret&x=1#frag")
+
+    assert "secret" not in masked
+    assert "frag" not in masked
+    assert "/api" in masked
+    assert "jaicp.example" in masked
+
+
+def test_mask_url_hides_userinfo() -> None:
+    masked = mask_url("https://user:pass@jaicp.example/x")  # pragma: allowlist secret
+
+    assert "user" not in masked
+    assert "pass" not in masked
+    assert "jaicp.example" in masked
+
+
+def test_mask_url_keeps_url_without_query() -> None:
+    assert (
+        mask_url("https://jaicp.example/api/v1/projects") == "https://jaicp.example/api/v1/projects"
+    )
+
+
+def test_api_error_masks_url_and_hides_body_from_message() -> None:
+    exc = ApiError(
+        "HTTP 400 для GET https://jaicp.example/x?key=***",
+        status_code=400,
+        method="GET",
+        url="https://jaicp.example/x?key=secret",
+        body="raw-body",
+    )
+
+    assert exc.url == "https://jaicp.example/x?key=***"
+    assert "secret" not in str(exc)
+    assert "raw-body" not in str(exc)
+    assert exc.body == "raw-body"
+
+
+def test_api_error_truncates_long_body() -> None:
+    exc = ApiError(
+        "msg", status_code=500, method="GET", url="https://jaicp.example/x", body="a" * 5000
+    )
+
+    assert exc.body is not None
+    assert len(exc.body) == 4096
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (401, AuthenticationError),
+        (403, AuthenticationError),
+        (404, NotFoundError),
+        (429, RateLimitError),
+        (500, ServerError),
+        (503, ServerError),
+        (302, ApiError),
+        (400, ApiError),
+    ],
+)
+def test_api_error_from_response_maps_statuses(status: int, expected: type[ApiError]) -> None:
+    error = api_error_from_response(_response(status, body="oops"), method="GET")
+
+    assert type(error) is expected
+    assert error.status_code == status
+    assert error.method == "GET"
+    assert "secret" not in error.url
+    assert error.body == "oops"
+
+
+def test_rate_limit_parses_numeric_retry_after() -> None:
+    error = api_error_from_response(_response(429, headers={"Retry-After": "3"}), method="GET")
+
+    assert isinstance(error, RateLimitError)
+    assert error.retry_after == 3.0
+
+
+def test_rate_limit_ignores_http_date_retry_after() -> None:
+    headers = {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}
+    error = api_error_from_response(_response(429, headers=headers), method="GET")
+
+    assert isinstance(error, RateLimitError)
+    assert error.retry_after is None
+
+
+def test_transport_error_masks_url() -> None:
+    exc = TransportError(
+        "Сеть: https://jaicp.example/x?x=***", method="GET", url="https://jaicp.example/x?x=1"
+    )
+
+    assert "x=1" not in exc.url
+    assert exc.method == "GET"
+
+
+def test_exception_hierarchy() -> None:
+    assert issubclass(ApiError, JaicpError)
+    assert issubclass(TransportError, JaicpError)
+    assert issubclass(ResponseDecodeError, JaicpError)
+    assert issubclass(AuthenticationError, ApiError)
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_rate_limit_ignores_non_finite_retry_after(value: str) -> None:
+    error = api_error_from_response(_response(429, headers={"Retry-After": value}), method="GET")
+
+    assert isinstance(error, RateLimitError)
+    assert error.retry_after is None
