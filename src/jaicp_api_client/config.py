@@ -39,6 +39,15 @@ def _validate_positive(name: str, value: float) -> None:
         raise ConfigurationError(f"{name}: значение должно быть положительным")
 
 
+def _env_value(env: Mapping[str, str], name: str) -> str | None:
+    """Прочитать переменную окружения без пробелов и `\\r` по краям."""
+    value = env.get(name)
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
 @dataclass(frozen=True, slots=True)
 class JaicpConfig:
     """Неизменяемая конфигурация ядра клиента.
@@ -94,13 +103,17 @@ class JaicpConfig:
             ConfigurationError: не задан `JAICP_BASE_URL` или значения невалидны.
         """
         source = os.environ if env is None else env
-        base_url = source.get("JAICP_BASE_URL")
-        if not base_url:
+        # Значения из env-файлов, сохранённых в Windows, приходят с `\r`;
+        # пробельные значения считаются незаданными.
+        base_url = _env_value(source, "JAICP_BASE_URL")
+        if base_url is None:
             raise ConfigurationError("Не задана переменная окружения JAICP_BASE_URL")
-        ca_bundle = source.get("JAICP_CA_BUNDLE")
+        web_base_url = _env_value(source, "JAICP_WEB_BASE_URL")
+        chat_base_url = _env_value(source, "JAICP_CHAT_BASE_URL")
+        ca_bundle = _env_value(source, "JAICP_CA_BUNDLE")
         return cls(
             base_url=base_url,
-            web_base_url=source.get("JAICP_WEB_BASE_URL") or None,
-            chat_base_url=source.get("JAICP_CHAT_BASE_URL") or None,
-            ca_bundle=Path(ca_bundle) if ca_bundle else None,
+            web_base_url=web_base_url,
+            chat_base_url=chat_base_url,
+            ca_bundle=Path(ca_bundle) if ca_bundle is not None else None,
         )

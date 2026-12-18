@@ -416,3 +416,38 @@ async def test_web_auth_apply_reads_xsrf_from_request_cookie_header_without_stor
         auth.apply(request)
 
     assert request.headers["x-xsrf-token"] == "late"
+
+
+def test_bearer_auth_strips_token() -> None:
+    auth = BearerAuth(" token-value\r\n ")
+    request = _request()
+
+    auth.apply(request)
+
+    assert request.headers["Authorization"] == "Bearer token-value"
+
+
+@pytest.mark.parametrize("token", ["  ", "\r\n", "\t"])
+def test_bearer_auth_rejects_blank_token(token: str) -> None:
+    with pytest.raises(ConfigurationError):
+        BearerAuth(token)
+
+
+async def test_web_auth_strips_credentials() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, headers={"set-cookie": "XSRF-TOKEN=x; Path=/"})
+
+    auth = WebSessionAuth(f" {EMAIL}\r\n", f" {WEB_PASS} ")
+    async with _client(handler) as client:
+        await auth.ensure_session(client)
+
+    assert json.loads(captured[0].content) == {"email": EMAIL, "password": WEB_PASS}
+
+
+@pytest.mark.parametrize(("email", "password"), [("  ", WEB_PASS), (EMAIL, "\r\n"), ("\t", "\t")])
+def test_web_auth_rejects_blank_credentials(email: str, password: str) -> None:
+    with pytest.raises(ConfigurationError):
+        WebSessionAuth(email, password)

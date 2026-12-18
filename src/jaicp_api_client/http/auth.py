@@ -78,6 +78,8 @@ class BearerAuth(Auth):
         Raises:
             ConfigurationError: токен пустой.
         """
+        # Хвосты `\r` из Windows-файлов не должны попадать в заголовок.
+        token = token.strip()
         if not token:
             raise ConfigurationError("Токен Bearer не может быть пустым")
         self._token = token
@@ -109,14 +111,17 @@ class WebSessionAuth(Auth):
         """Создать веб-сессию.
 
         Args:
-            email: Email тестовой или рабочей учётной записи.
-            password: Пароль учётной записи.
+            email: Email тестовой или рабочей учётной записи; пробелы по краям обрезаются.
+            password: Пароль учётной записи; пробелы и `\r` по краям обрезаются.
             login_path: Путь входа относительно базового URL контура.
             logout_path: Путь выхода относительно базового URL контура.
 
         Raises:
             ConfigurationError: пустые учётные данные или путь без ведущего `/`.
         """
+        # Хвосты `\r` из Windows-файлов не должны попадать в тело логина.
+        email = email.strip()
+        password = password.strip()
         if not email or not password:
             raise ConfigurationError("Для входа нужны email и пароль")
         if not login_path.startswith("/") or not logout_path.startswith("/"):
