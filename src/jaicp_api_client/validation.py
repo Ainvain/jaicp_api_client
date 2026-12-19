@@ -10,6 +10,7 @@ from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.secrets import Secret
 
 _LOG_STREAM_PATH_PREFIX = "/restapi/serverLogs/v2/"
+_REPORT_FILE_URL_PREFIX = "/api/reporter/accounts/"
 
 
 def validate_positive_id(value: int, field: str) -> None:
@@ -163,6 +164,86 @@ def validate_log_stream_path(value: str) -> str:
     if not account_id or not stream_id or account_id in (".", "..") or stream_id in (".", ".."):
         raise ConfigurationError("log_stream_url: недопустимый сегмент пути потока логов")
     return value
+
+
+def _is_safe_report_task_id(value: object) -> bool:
+    """Проверить, что идентификатор задачи пригоден для сегмента пути отчёта."""
+    if not isinstance(value, str) or not value or value in (".", ".."):
+        return False
+    return not any(
+        char.isspace() or unicodedata.category(char) == "Cc" or char in "/\\%?#" for char in value
+    )
+
+
+def validate_report_file_url(value: str) -> str:
+    """Проверить относительный путь файла отчёта.
+
+    Путь должен иметь вид
+    `/api/reporter/accounts/{accountId}/reports/tasks/{taskId}/download`,
+    где `accountId` — положительное целое из цифр, а `taskId` — непустой
+    сегмент без `.`/`..`, `/`, `\\`, `%`, пробелов и управляющих символов.
+    Схема/host, query, fragment, `\\`, `%`, пробелы и управляющие символы
+    запрещены во всём значении.
+
+    Args:
+        value: Относительный путь файла отчёта.
+
+    Returns:
+        Исходный путь без изменений.
+
+    Raises:
+        ConfigurationError: путь пустой или содержит недопустимые части.
+    """
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or any(char.isspace() or unicodedata.category(char) == "Cc" for char in value)
+        or any(char in value for char in "\\%?#")
+        or not value.startswith(_REPORT_FILE_URL_PREFIX)
+    ):
+        raise ConfigurationError("report_file_url: недопустимый путь файла отчёта")
+
+    parts = value.split("/")
+    if (
+        len(parts) != 9
+        or parts[:4] != ["", "api", "reporter", "accounts"]
+        or parts[5:7] != ["reports", "tasks"]
+        or parts[8] != "download"
+    ):
+        raise ConfigurationError("report_file_url: недопустимый путь файла отчёта")
+
+    account_id = parts[4]
+    if not account_id.isascii() or not account_id.isdigit():
+        raise ConfigurationError("report_file_url: недопустимый идентификатор аккаунта")
+    try:
+        account_number = int(account_id)
+    except ValueError as exc:
+        raise ConfigurationError("report_file_url: недопустимый идентификатор аккаунта") from exc
+    if account_number <= 0:
+        raise ConfigurationError("report_file_url: недопустимый идентификатор аккаунта")
+
+    if not _is_safe_report_task_id(parts[7]):
+        raise ConfigurationError("report_file_url: недопустимый идентификатор задачи")
+    return value
+
+
+def build_report_file_url(account_id: int, task_id: str) -> str:
+    """Собрать относительный путь файла отчёта.
+
+    Args:
+        account_id: Положительный идентификатор аккаунта.
+        task_id: Безопасный идентификатор задачи.
+
+    Returns:
+        Относительный путь файла отчёта.
+
+    Raises:
+        ConfigurationError: недопустимый идентификатор аккаунта или задачи.
+    """
+    validate_positive_id(account_id, "account_id")
+    if not _is_safe_report_task_id(task_id):
+        raise ConfigurationError("report_file_url: недопустимый идентификатор задачи")
+    return f"{_REPORT_FILE_URL_PREFIX}{account_id}/reports/tasks/{task_id}/download"
 
 
 def validate_test_widget_script_url(value: str) -> str:

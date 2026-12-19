@@ -30,14 +30,73 @@ def _transport(handler: Callable[[httpx.Request], httpx.Response]) -> HttpTransp
 
 
 async def test_init_creates_services_and_botadmin_header() -> None:
+    from jaicp_api_client.web.reports import ReportFilesService
+
     client = WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth())
 
     assert isinstance(client.envvars, EnvVarsService)
     assert isinstance(client.secrets, SecretsService)
     assert isinstance(client.backup, ProjectBackupService)
+    assert isinstance(client.report_files, ReportFilesService)
     transport = client._transport  # type: ignore[attr-defined]
     assert transport._default_headers["Product"] == "botadmin"  # type: ignore[attr-defined]
     await client.aclose()
+
+
+async def test_report_files_bound_with_same_transport_and_account() -> None:
+    from datetime import UTC, datetime
+
+    import jaicp_api_client.web as web_pkg
+    from jaicp_api_client.models.reporter import ReportSettings, ReportTask
+    from jaicp_api_client.web import ReportFile, ReportFilesService
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            content=b"a,b\r\n1,2\r\n",
+            headers={
+                "Content-Type": "text/csv",
+                "Content-Disposition": "attachment; filename*=UTF-8''messages.csv",
+            },
+        )
+
+    external = httpx.AsyncClient(base_url=BASE, transport=httpx.MockTransport(handler))
+    transport = HttpTransport(
+        base_url=BASE,
+        config=JaicpConfig(base_url=BASE),
+        client=external,
+        default_headers={"Product": "botadmin"},
+    )
+    client = WebClient.from_transport(transport, account_id=1001)
+    task = ReportTask(
+        task_id="task-1",
+        account_id=1001,
+        creation_time=datetime(2026, 12, 19, tzinfo=UTC),
+        status="COMPLETED",
+        report_type="SESSIONS",
+        settings=ReportSettings(file_type="CSV"),
+    )
+
+    assert isinstance(client.report_files, ReportFilesService)
+    assert client.report_files._transport is client._transport  # type: ignore[attr-defined]
+    assert client.report_files._account is client._account  # type: ignore[attr-defined]
+    assert {"ReportFile", "ReportFilesService"} <= set(web_pkg.__all__)
+
+    file = await client.report_files.download(task)
+    assert isinstance(file, ReportFile)
+    assert file.filename == "messages.csv"
+    assert file.content == b"a,b\r\n1,2\r\n"
+    assert seen[0].url.path == "/api/reporter/accounts/1001/reports/tasks/task-1/download"
+    assert seen[0].headers["Product"] == "botadmin"
+
+    bad_task = task.model_copy(update={"account_id": 2002})
+    before = len(seen)
+    with pytest.raises(ConfigurationError):
+        await client.report_files.download(bad_task)
+    assert len(seen) == before
 
 
 def test_init_rejects_non_web_auth() -> None:

@@ -6,12 +6,14 @@ import pytest
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.validation import (
+    build_report_file_url,
     validate_file_path,
     validate_intent_path,
     validate_log_stream_path,
     validate_path_segment,
     validate_positive_id,
     validate_positive_ids,
+    validate_report_file_url,
     validate_string_list,
     validate_test_widget_script_url,
 )
@@ -217,3 +219,121 @@ def test_validate_test_widget_script_url_returns_valid_url_as_is(value: str) -> 
 def test_validate_test_widget_script_url_rejects_invalid_values(value: object) -> None:
     with pytest.raises(ConfigurationError):
         validate_test_widget_script_url(value)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks/a.b-c/download",
+    ],
+)
+def test_validate_report_file_url_returns_valid_path_as_is(value: str) -> None:
+    assert validate_report_file_url(value) == value
+
+
+def test_build_report_file_url_builds_expected_path() -> None:
+    url = build_report_file_url(1001, "task-1")
+
+    assert url == "/api/reporter/accounts/1001/reports/tasks/task-1/download"
+    assert validate_report_file_url(url) == url
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        42,
+        b"/api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "",
+        "   ",
+        "https://example.test/api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "//host/api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "/api/other/accounts/1001/reports/tasks/task-1/download",
+        "api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download/",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download/extra",
+        "/api/reporter/accounts/1001/reports/tasks/task-1",
+        "/api/reporter//accounts/1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/preview",
+        "/api/reporter/accounts//reports/tasks/task-1/download",
+        "/api/reporter/accounts/abc/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001a/reports/tasks/task-1/download",
+        "/api/reporter/accounts/+1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/-1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/0/reports/tasks/task-1/download",
+        "/api/reporter/accounts/000/reports/tasks/task-1/download",
+        "/api/reporter/accounts/" + "9" * 4400 + "/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks//download",
+        "/api/reporter/accounts/1001/reports/tasks/./download",
+        "/api/reporter/accounts/1001/reports/tasks/../download",
+        "/api/reporter/accounts/1001/reports/tasks/task%2D1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task\\1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task 1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download ",
+        " /api/reporter/accounts/1001/reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download?x=1",
+        "/api/reporter/accounts/1001/reports/tasks/task-1/download#x",
+        "/api/reporter/accounts/1001%2Freports/tasks/task-1/download",
+        "/api/reporter/accounts/1001\\reports/tasks/task-1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task\x001/download",
+        "/api/reporter/accounts/1001/reports/tasks/task\n1/download",
+        "/api/reporter/accounts/1001/reports/tasks/task\x801/download",
+    ],
+)
+def test_validate_report_file_url_rejects_invalid_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_report_file_url(value)  # type: ignore[arg-type]
+
+
+def test_validate_report_file_url_error_does_not_echo_value() -> None:
+    value = "/api/reporter/accounts/1001/reports/tasks/secret-value/download?token=abc"
+
+    with pytest.raises(ConfigurationError) as exc_info:
+        validate_report_file_url(value)
+
+    assert "secret-value" not in str(exc_info.value)
+    assert "token=abc" not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "account_id",
+    [True, False, 0, -1, -1001, "1001", 1.5, None],
+)
+def test_build_report_file_url_rejects_bad_account_id(account_id: object) -> None:
+    with pytest.raises(ConfigurationError):
+        build_report_file_url(account_id, "task-1")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "task_id",
+    [
+        None,
+        42,
+        "",
+        "   ",
+        ".",
+        "..",
+        "task/1",
+        "task\\1",
+        "task%2D1",
+        "task?x=1",
+        "task#frag",
+        "task 1",
+        " task-1",
+        "task-1 ",
+        "task\x001",
+        "task\n1",
+        "task\x801",
+    ],
+)
+def test_build_report_file_url_rejects_unsafe_task_id(task_id: object) -> None:
+    with pytest.raises(ConfigurationError):
+        build_report_file_url(1001, task_id)  # type: ignore[arg-type]
+
+
+def test_build_report_file_url_error_does_not_echo_task_id() -> None:
+    with pytest.raises(ConfigurationError) as exc_info:
+        build_report_file_url(1001, "secret-task/evil")
+
+    assert "secret-task" not in str(exc_info.value)

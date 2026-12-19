@@ -353,3 +353,111 @@ def test_widget_timeout_error_exposes_timeout_outside_text() -> None:
     assert "0.25" not in repr(exc)
     with pytest.raises(TypeError):
         TestWidgetTimeoutError("Таймаут тестового виджета", 0.25)
+
+
+def test_report_error_base_stores_details_and_hides_them_from_text() -> None:
+    from jaicp_api_client.errors import ReportError
+
+    exc = ReportError(
+        "Ошибка формирования отчёта",
+        request_id="req-report-1",
+        task_id="task-report-1",
+        status="failed",
+    )
+
+    assert isinstance(exc, JaicpError)
+    assert exc.request_id == "req-report-1"
+    assert exc.task_id == "task-report-1"
+    assert exc.status == "failed"
+    assert str(exc) == "Ошибка формирования отчёта"
+    assert exc.args == ("Ошибка формирования отчёта",)
+    for text in (str(exc), repr(exc)):
+        assert "req-report-1" not in text
+        assert "task-report-1" not in text
+        assert "failed" not in text
+
+
+def test_report_error_details_default_to_none() -> None:
+    from jaicp_api_client.errors import ReportError
+
+    exc = ReportError("Ошибка формирования отчёта")
+
+    assert exc.request_id is None
+    assert exc.task_id is None
+    assert exc.status is None
+
+
+def test_report_generation_error_requires_status_and_stores_details() -> None:
+    from jaicp_api_client.errors import ReportError, ReportGenerationError
+
+    with pytest.raises(TypeError):
+        ReportGenerationError("Отчёт не сформирован", request_id="req-report-2", task_id="task-2")
+
+    exc = ReportGenerationError(
+        "Отчёт не сформирован: задача завершилась ошибкой",
+        request_id="req-report-2",
+        task_id="task-2",
+        status="FAILED",
+    )
+
+    assert isinstance(exc, ReportError)
+    assert exc.request_id == "req-report-2"
+    assert exc.task_id == "task-2"
+    assert exc.status == "FAILED"
+    for text in (str(exc), repr(exc)):
+        assert "req-report-2" not in text
+        assert "task-2" not in text
+        assert "FAILED" not in text
+
+
+def test_report_platform_error_hides_error_message_from_text() -> None:
+    from jaicp_api_client.errors import ReportError, ReportPlatformError
+
+    exc = ReportPlatformError(
+        "Ошибка платформы при формировании отчёта",
+        request_id="req-report-3",
+        task_id="task-3",
+        status="FAILED",
+        error_code="report.failed",
+        error_message="raw-error-message",
+    )
+
+    assert isinstance(exc, ReportError)
+    assert exc.request_id == "req-report-3"
+    assert exc.task_id == "task-3"
+    assert exc.status == "FAILED"
+    assert exc.error_code == "report.failed"
+    assert exc.error_message == "raw-error-message"
+    for text in (str(exc), repr(exc)):
+        assert "raw-error-message" not in text
+
+
+def test_report_timeout_error_requires_timeout_and_hides_it_from_text() -> None:
+    from jaicp_api_client.errors import ReportError, ReportTimeoutError
+
+    with pytest.raises(TypeError):
+        ReportTimeoutError("Таймаут формирования отчёта", request_id="req-report-4")
+
+    exc = ReportTimeoutError(
+        "Таймаут формирования отчёта",
+        request_id="req-report-4",
+        timeout=12.5,
+    )
+
+    assert isinstance(exc, ReportError)
+    assert exc.request_id == "req-report-4"
+    assert exc.timeout == 12.5
+    assert str(exc) == "Таймаут формирования отчёта"
+    for text in (str(exc), repr(exc)):
+        assert "12.5" not in text
+
+
+def test_report_parse_error_keeps_only_message() -> None:
+    from jaicp_api_client.errors import ReportError, ReportParseError
+
+    exc = ReportParseError("Не удалось разобрать CSV-отчёт")
+
+    assert issubclass(ReportParseError, JaicpError)
+    assert not issubclass(ReportParseError, ReportError)
+    assert str(exc) == "Не удалось разобрать CSV-отчёт"
+    assert exc.args == ("Не удалось разобрать CSV-отчёт",)

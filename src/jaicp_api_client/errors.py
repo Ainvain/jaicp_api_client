@@ -288,6 +288,98 @@ class TestWidgetTimeoutError(JaicpError):
         self.timeout = timeout
 
 
+class ReportError(JaicpError):
+    """Базовая ошибка формирования отчёта.
+
+    Детали (`request_id`, `task_id`, `status`) доступны атрибутами и не
+    попадают в `str(exc)`/`repr(exc)`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: str | None = None,
+        status: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.request_id = request_id
+        self.task_id = task_id
+        self.status = status
+
+
+class ReportGenerationError(ReportError):
+    """Задача формирования отчёта завершилась статусом ошибки."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: str,
+        request_id: str | None = None,
+        task_id: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+        )
+
+
+class ReportPlatformError(ReportError):
+    """Ошибка платформы при формировании отчёта.
+
+    `error_message` доступен атрибутом и не попадает в
+    `str(exc)`/`repr(exc)`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: str | None = None,
+        status: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+        )
+        self.error_code = error_code
+        self.error_message = error_message
+
+
+class ReportTimeoutError(ReportError):
+    """Истёк таймаут ожидания формирования отчёта."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: str | None = None,
+        status: str | None = None,
+        timeout: float,
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+        )
+        self.timeout = timeout
+
+
+class ReportParseError(JaicpError):
+    """Не удалось разобрать CSV- или XLSX-отчёт."""
+
+
 def parse_retry_after(value: str | None) -> float | None:
     """Разобрать `Retry-After`: принимается только неотрицательное число секунд."""
     if value is None:

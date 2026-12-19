@@ -42,6 +42,10 @@
 - `TestWidgetChat` и `open_chat`: сессия диалога через `messaging-api` (`start`, `send`, `receive`, `ask`), пропуск служебных конвертов, общий дедлайн и `TestWidgetTimeoutError`; изолированный транспорт хоста виджета без cookie веб-сессии.
 - Модели `TestWidget` и `TestWidgetMessage` со скрытыми в `repr`/`str` `script_url` и содержимым сообщений; `validate_test_widget_script_url`; `HttpTransport.derive` с маскированием токена в URL.
 - База знаний `docs/knowledge/test-widget.md` и раздел README «Тестовый чат-виджет».
+- `ReporterService` (`PublicClient.reporter`): справочники фильтров и их опции, выборки сессий/сообщений/клиентов, статистика (`session_stats`, `message_stats`, `switched_sessions`, `unique_clients`), `automation_report`, асинхронные отчёты (`create_sessions_report`, `create_messages_report`, `create_clients_report`, `create_daily_report`), `wait_for_report`, задачи отчётов, метки сессий/сообщений и эксперименты.
+- `ReportFilesService` (`WebClient.report_files`): скачивание файла отчёта веб-сессией по задаче или `fileUrl`; `ReportFile`, `ReportTable` и `parse_report` — разбор CSV и XLSX на стандартной библиотеке без новых зависимостей; `ReportFile`/`ReportTable` скрывают содержимое в `repr`/`str`.
+- Модели и константы Reporter API (типизированные фильтры, настройки и задачи отчётов, данные сессий/сообщений/клиентов, метки, эксперименты), ошибки `ReportError`, `ReportGenerationError`, `ReportPlatformError`, `ReportTimeoutError`, `ReportParseError`, валидаторы `validate_report_file_url`/`build_report_file_url`.
+- База знаний `docs/knowledge/reports.md`, раздел README «Отчёты и аналитика» и E2E-сценарии R7; отчёт по автоматизации считается через `TRANSFER_TO_OPERATOR`, разметка `AUTOMATION_STATUS` доступна фильтром.
 
 ### Fixed
 

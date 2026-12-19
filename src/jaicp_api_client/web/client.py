@@ -12,6 +12,7 @@ from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
 from jaicp_api_client.web.logs import ServerLogsService
 from jaicp_api_client.web.nlp_token import NlpTokenService
+from jaicp_api_client.web.reports import ReportFilesService
 from jaicp_api_client.web.secrets import SecretsService
 from jaicp_api_client.web.test_widget import TestWidgetService
 
@@ -30,6 +31,7 @@ class WebClient:
     content: ProjectContentService
     logs: ServerLogsService
     test_widget: TestWidgetService
+    report_files: ReportFilesService
 
     def __init__(
         self,
@@ -105,6 +107,7 @@ class WebClient:
         self.content = ProjectContentService(self._transport, self._account)
         self.logs = ServerLogsService(self._transport)
         self.test_widget = TestWidgetService(self._transport, self._account)
+        self.report_files = ReportFilesService(self._transport, self._account)
 
     async def account_id(self) -> int:
         """Вернуть `accountId` текущей сессии (явный или из `check-authorized`)."""

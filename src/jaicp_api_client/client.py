@@ -10,6 +10,7 @@ from jaicp_api_client.services.async_events import AsyncEventService
 from jaicp_api_client.services.channels import ChannelService
 from jaicp_api_client.services.deploy import DeployService
 from jaicp_api_client.services.projects import ProjectService
+from jaicp_api_client.services.reporter import ReporterService
 
 
 class PublicClient:
@@ -23,6 +24,7 @@ class PublicClient:
     channels: ChannelService
     async_events: AsyncEventService
     deploy: DeployService
+    reporter: ReporterService
 
     def __init__(self, *, config: JaicpConfig, auth: BearerAuth) -> None:
         """Создать клиент и собственный transport публичного контура.
@@ -66,6 +68,7 @@ class PublicClient:
         self.channels = ChannelService(self._transport)
         self.async_events = AsyncEventService(self._transport)
         self.deploy = DeployService(self._transport)
+        self.reporter = ReporterService(self._transport)
 
     async def aclose(self) -> None:
         """Закрыть транспорт, если клиент создал его сам."""

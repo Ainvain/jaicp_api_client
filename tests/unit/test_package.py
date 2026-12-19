@@ -235,3 +235,90 @@ def test_r6_public_api_is_exported() -> None:
         "TestWidgetMessage",
     }
     assert web_expected <= set(pkg.web.__all__)
+
+
+def test_r7_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+    from jaicp_api_client.validation import (
+        build_report_file_url,
+        validate_report_file_url,
+    )
+
+    expected = {
+        "ReporterService",
+        "ReportFilesService",
+        "ReportFile",
+        "ReportTable",
+        "parse_report",
+        "ReportError",
+        "ReportGenerationError",
+        "ReportPlatformError",
+        "ReportTimeoutError",
+        "ReportParseError",
+        "ReportRequest",
+        "ReportSettings",
+        "DailyReportRequest",
+        "ReportHandle",
+        "ReportTask",
+        "ReportTaskList",
+        "TextFilter",
+        "DateTimeRangeFilter",
+        "NumericRangeFilter",
+        "CheckboxFilter",
+        "RadioFilter",
+        "TreeFilter",
+        "CustomFieldsInResponseFilter",
+        "CompositeFilter",
+        "CompositeOption",
+        "AnalyticsFilter",
+        "FilterInfo",
+        "FilterSettings",
+        "FilterOption",
+        "ComparisonOption",
+        "IntervalFilterOptions",
+        "ClientInfo",
+        "SessionInfo",
+        "ExtendedMessage",
+        "ClientExtendedInfo",
+        "SessionsPage",
+        "MessagesPage",
+        "ClientsPage",
+        "TimestampToValue",
+        "StatsSeries",
+        "ProjectUniqueClients",
+        "AutomationReport",
+        "SessionLabel",
+        "MessageLabelGroup",
+        "MessageLabel",
+        "SessionLabelCreate",
+        "MessageLabelCreate",
+        "MessageLabelUpdate",
+        "ScenarioExperimentBranch",
+        "ScenarioExperimentCreate",
+        "ScenarioExperiment",
+        "ExperimentJoinedSessions",
+        "ANALYTICS_SECTIONS",
+        "REPORT_FILTER_KEYS",
+        "REPORT_FILE_TYPES",
+        "REPORT_TASK_STATUSES",
+        "INTERVAL_TYPES",
+        "TRANSFER_TO_OPERATOR_METHODS",
+        "TRANSFER_TO_OPERATOR_OPTIONS",
+        "AUTOMATION_STATUS_OPTIONS",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert {"ReporterService"} <= set(pkg.services.__all__)
+    assert {"ReportFile", "ReportFilesService"} <= set(pkg.web.__all__)
+    assert "ReporterService" not in pkg.web.__all__
+    assert validate_report_file_url("/api/reporter/accounts/1/reports/tasks/t/download")
+    assert build_report_file_url(1, "t")
+    assert {
+        "ReportRequest",
+        "ReportTask",
+        "TextFilter",
+        "FilterInfo",
+        "AutomationReport",
+        "ScenarioExperiment",
+    } <= set(pkg.models.__all__)

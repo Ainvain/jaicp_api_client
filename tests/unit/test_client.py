@@ -15,6 +15,7 @@ from jaicp_api_client.http.auth import BearerAuth, WebSessionAuth
 from jaicp_api_client.http.transport import HttpTransport
 from jaicp_api_client.services.channels import ChannelService
 from jaicp_api_client.services.projects import ProjectService
+from jaicp_api_client.services.reporter import ReporterService
 
 BASE = "https://jaicp.example"
 
@@ -51,6 +52,7 @@ def test_init_creates_services() -> None:
 
     assert isinstance(client.projects, ProjectService)
     assert isinstance(client.channels, ChannelService)
+    assert isinstance(client.reporter, ReporterService)
 
 
 def test_init_rejects_non_bearer_auth() -> None:
@@ -129,4 +131,27 @@ async def test_async_events_and_deploy_services_are_bound() -> None:
     assert [request.url.path for request in seen] == [
         "/api/v1/async/events",
         "/api/v1/async/bot-channels/deploy",
+    ]
+
+
+async def test_reporter_service_is_bound_and_uses_client_transport() -> None:
+    import jaicp_api_client.services as services
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=[])
+
+    transport = _transport(handler)
+    client = PublicClient.from_transport(transport)
+
+    assert isinstance(client.reporter, ReporterService)
+    assert client.reporter._transport is transport  # type: ignore[attr-defined]
+    assert "ReporterService" in services.__all__
+
+    filters = await client.reporter.list_filters("SESSIONS")
+    assert filters == []
+    assert [(request.method, request.url.path) for request in seen] == [
+        ("GET", "/api/v1/reporter/filters")
     ]

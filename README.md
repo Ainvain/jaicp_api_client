@@ -458,6 +458,103 @@ async with WebClient(config=config, auth=web_auth) as web:
   (возможны отличия хоста/префикса URL скрипта, `accountId` и служебных
   конвертов).
 
+## Отчёты и аналитика
+
+Reporter API v2 доступен через `PublicClient.reporter` (Bearer-токен):
+справочники фильтров, выборки сессий/сообщений/клиентов, статистика, метки,
+эксперименты и асинхронные отчёты. Готовый файл отчёта скачивается веб-сессией
+через `WebClient.report_files` (Bearer на скачивание получает 401):
+
+```python
+import os
+from datetime import UTC, datetime, timedelta
+
+from jaicp_api_client import (
+    BearerAuth,
+    DateTimeRangeFilter,
+    JaicpConfig,
+    PublicClient,
+    ReportGenerationError,
+    ReportRequest,
+    ReportSettings,
+    WebClient,
+    WebSessionAuth,
+)
+
+config = JaicpConfig.from_env()
+now = datetime.now(UTC)
+period = [DateTimeRangeFilter(key="MESSAGE_TIME", from_=now - timedelta(days=1), to=now)]
+
+async with (
+    PublicClient(config=config, auth=BearerAuth(os.environ["JAICP_TOKEN"])) as public,
+    WebClient(
+        config=config,
+        auth=WebSessionAuth(os.environ["JAICP_EMAIL"], os.environ["JAICP_PASSWORD"]),
+    ) as web,
+):
+    summary = await public.reporter.automation_report(
+        now - timedelta(days=1), now, project_short_name="demo-project"
+    )
+    print("Сессий:", summary.total_sessions, "доля без перевода:", summary.share)
+
+    handle = await public.reporter.create_sessions_report(
+        ReportRequest(
+            filters=period,
+            settings=ReportSettings(file_type="XLSX", with_header=True),
+        ),
+        project_short_name="demo-project",
+    )
+    try:
+        task = await public.reporter.wait_for_report(handle.request_id, timeout=120)
+    except ReportGenerationError as exc:
+        print("Отчёт не сформирован:", exc.status)
+    else:
+        report_file = await web.report_files.download(task)
+        table = report_file.parse()
+        # Строки отчёта содержат пользовательские данные — не логируйте их.
+        print("Колонок:", len(table.headers), "строк:", len(table.rows))
+```
+
+Особенности:
+
+- `create_sessions_report`, `create_messages_report`, `create_clients_report`
+  и `create_daily_report` отвечают `200` с пустым телом и `Z-Request-id`;
+  `wait_for_report` опрашивает Async API (long polling), возвращает
+  `ReportTask` при `COMPLETED` и поднимает `ReportGenerationError`
+  (`FAILED`/`STOPPED`/`DELETED`), `ReportPlatformError` (ошибка события или
+  неизвестный статус) или `ReportTimeoutError` по таймауту.
+- `list_tasks`, `get_task`, `delete_task` и `delete_completed_tasks` работают
+  с задачами отчётов; `delete_completed_tasks` удаляет завершённые задачи
+  всего аккаунта, а не только текущего клиента.
+- Настройки отчёта: `file_type` — `XLSX` или `CSV`, `with_header`,
+  `delimiter` (один символ для CSV), `date_time_format`. `ReportFile.parse()`
+  разбирает CSV и XLSX в `ReportTable` (`headers`, `rows`); формат можно
+  переопределить аргументами `parse()`.
+- `automation_report` считает долю сессий без перевода на оператора двумя
+  запросами `session_stats` с `TRANSFER_TO_OPERATOR` (`ANY` и
+  `WITHOUT_TRANSFER`); при нуле сессий `share` равен `None`. Разметка
+  сценария `AUTOMATION_STATUS` (`YES`/`NO`/`UNDEFINED`) остаётся доступна
+  как обычный фильтр.
+- Фильтры разделены по типам (`DateTimeRangeFilter`, `TextFilter`,
+  `CheckboxFilter`, `RadioFilter`, `TreeFilter`, `NumericRangeFilter`,
+  `CompositeFilter`, `CustomFieldsInResponseFilter`); даты сериализуются в
+  `YYYY-MM-DDTHH:MM:SS.mmmZ`. `sessions`, `messages`, `clients`,
+  `session_stats`, `message_stats`, `switched_sessions`, `unique_clients`,
+  `filter_options` и `interval_filter_options` возвращают типизированные
+  модели.
+- `ReportFile` и `ReportTable` скрывают содержимое в `repr`/`str`, но сами
+  поля `content`, `filename`, `headers` и `rows` его раскрывают — файлы и
+  строки отчётов могут содержать персональные данные, поэтому не логируйте их
+  и не печатайте в CI-вывод.
+- Метки сессий и сообщений: список/создание/изменение/удаление
+  (`list_session_labels`, `create_session_label`, `delete_session_label`,
+  `list_message_labels`, `get_message_label`, `create_message_label`,
+  `delete_message_label` и др.). Эксперименты: `list_experiments`,
+  `create_experiment`, `stop_experiment`, `delete_experiment`,
+  `count_experiment_sessions`.
+- Reporter API проверен на облаке; на on-prem 2026.1/2026.2 набор и форматы
+  требуют проверки. Подробные факты — в `docs/knowledge/reports.md`.
+
 ## Переменные окружения
 
 Переменные окружения необязательны: библиотека работает и без них — для разовых скриптов задайте `JaicpConfig(base_url=...)` и `BearerAuth(token)` напрямую. Переменные ниже читает только `JaicpConfig.from_env()` и примеры из документации.
