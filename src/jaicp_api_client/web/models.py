@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.models.base import ApiModel, epoch_ms_to_datetime
@@ -59,17 +60,109 @@ class SecretMetadata(ApiModel):
         return value.astimezone(UTC)
 
 
-class AccountRef(ApiModel):
-    """Ссылка на доступный пользователю аккаунт."""
+class Account(ApiModel):
+    """Доступный пользователю аккаунт из `check-authorized`.
+
+    Поля с правами и именами могут быть чувствительными, поэтому в
+    `repr`/`str` показывается только клиентская отметка `is_current`.
+    """
 
     account_id: int
+    account_short_name: str | None = None
+    account_owner: bool | None = None
+    account_verification_status: str | None = None
+    country_iso_code: str | None = None
+    permissions: list[str] = Field(default_factory=list)
+    features: list[str] = Field(default_factory=list)
+    # Any: форма элементов groups в разведке не проверена, сохраняем как есть.
+    groups: list[Any] = Field(default_factory=list)
+    # Клиентская отметка активного аккаунта веб-сессии, не поле платформы.
+    is_current: bool = False
+
+    @field_validator("account_id", mode="before")
+    @classmethod
+    def _require_positive_account_id(cls, value: object) -> int:
+        """Принимать только положительный int, не `bool` и не строку."""
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError("account_id: ожидается положительное целое")
+        return value
+
+    @field_validator("account_owner", mode="before")
+    @classmethod
+    def _require_bool_owner(cls, value: object) -> bool | None:
+        """Принимать для `accountOwner` только `bool` или `None`."""
+        if value is None:
+            return None
+        if not isinstance(value, bool):
+            raise ValueError("account_owner: ожидается логическое значение")
+        return value
+
+    @field_validator("permissions", "features", mode="before")
+    @classmethod
+    def _normalize_string_lists(cls, value: object) -> object:
+        """Нормализовать `null` к пустому списку строк и проверить элементы."""
+        if value is None:
+            return []
+        if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+            raise ValueError("ожидается список строк")
+        return value
+
+    @field_validator("groups", mode="before")
+    @classmethod
+    def _normalize_groups(cls, value: object) -> object:
+        """Нормализовать `null` к пустому списку; элементы не проверяются."""
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise ValueError("groups: ожидается список")
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _strip_incoming_current_flags(cls, data: object) -> object:
+        """Отбросить `isCurrent`/`is_current`, чтобы платформа не задала отметку."""
+        if isinstance(data, dict):
+            return {
+                key: value for key, value in data.items() if key not in ("isCurrent", "is_current")
+            }
+        return data
+
+    def __repr__(self) -> str:
+        """Показать только безопасную клиентскую отметку."""
+        return f"Account(is_current={self.is_current})"
+
+    def __str__(self) -> str:
+        """Строковое представление без идентификаторов и прав."""
+        return self.__repr__()
+
+
+# Совместимый алиас прежнего имени модели.
+AccountRef = Account
 
 
 class UserData(ApiModel):
     """Данные авторизованного пользователя из `check-authorized`."""
 
     account_id: int
-    accounts: list[AccountRef] = Field(default_factory=list)
+    accounts: list[Account] = Field(default_factory=list)
+
+    @field_validator("account_id", mode="before")
+    @classmethod
+    def _require_positive_account_id(cls, value: object) -> int:
+        """Принимать только положительный int, не `bool` и не строку."""
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError("account_id: ожидается положительное целое")
+        return value
+
+    @field_validator("accounts", mode="before")
+    @classmethod
+    def _normalize_accounts(cls, value: object) -> object:
+        """Нормализовать `null` к пустому списку аккаунтов."""
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise ValueError("accounts: ожидается список")
+        return value
 
 
 class AuthorizedSession(ApiModel):

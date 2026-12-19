@@ -46,6 +46,8 @@
 - `ReportFilesService` (`WebClient.report_files`): скачивание файла отчёта веб-сессией по задаче или `fileUrl`; `ReportFile`, `ReportTable` и `parse_report` — разбор CSV и XLSX на стандартной библиотеке без новых зависимостей; `ReportFile`/`ReportTable` скрывают содержимое в `repr`/`str`.
 - Модели и константы Reporter API (типизированные фильтры, настройки и задачи отчётов, данные сессий/сообщений/клиентов, метки, эксперименты), ошибки `ReportError`, `ReportGenerationError`, `ReportPlatformError`, `ReportTimeoutError`, `ReportParseError`, валидаторы `validate_report_file_url`/`build_report_file_url`.
 - База знаний `docs/knowledge/reports.md`, раздел README «Отчёты и аналитика» и E2E-сценарии R7; отчёт по автоматизации считается через `TRANSFER_TO_OPERATOR`, разметка `AUTOMATION_STATUS` доступна фильтром.
+- `AccountService` (`WebClient.accounts`): `list()` — список доступных аккаунтов из `check-authorized` с отметкой активного `is_current` и обновлением кэша резолвера; `switch()` — явное переключение через `select-account` с `product`, возвратом нового активного аккаунта и `AccountSwitchError` при несовпадении.
+- Модель `Account` (совместимый алиас `AccountRef`), расширение `AccountResolver` кэшем `AuthorizedSession` с защитой от устаревшего кэша, ошибка `AccountSwitchError`, документация веб-аккаунтов в базе знаний и E2E-сценарий R8.
 
 ### Fixed
 

@@ -322,3 +322,14 @@ def test_r7_public_api_is_exported() -> None:
         "AutomationReport",
         "ScenarioExperiment",
     } <= set(pkg.models.__all__)
+
+
+def test_r8_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {"Account", "AccountRef", "AccountService", "AccountSwitchError"}
+    assert expected <= set(pkg.__all__)
+    assert expected <= set(pkg.web.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+        assert hasattr(pkg.web, name), name

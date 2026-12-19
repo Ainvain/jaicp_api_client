@@ -32,8 +32,51 @@ class AccountResolver:
             validate_positive_id(account_id, "account_id")
         self._transport = transport
         self._explicit = account_id
-        self._cached: int | None = None
+        self._session_cache: AuthorizedSession | None = None
+        self._cache_generation = 0
         self._lock = asyncio.Lock()
+
+    @property
+    def _is_explicit(self) -> bool:
+        """Задан ли явный `account_id` при создании резолвера."""
+        return self._explicit is not None
+
+    def _invalidate(self) -> None:
+        """Сбросить кэш сессии, чтобы следующий вызов перечитал платформу.
+
+        Номер поколения не даёт уже начатому запросу записать устаревшую
+        сессию после сброса кэша.
+        """
+        self._session_cache = None
+        self._cache_generation += 1
+
+    async def _session(self, *, force: bool = False) -> AuthorizedSession:
+        """Вернуть разобранную сессию `check-authorized`, кэшируя её.
+
+        Args:
+            force: принудительно перечитать `check-authorized`, даже если кэш
+                уже заполнен.
+
+        Returns:
+            Разобранная сессия с `userData.accountId` и `userData.accounts`.
+
+        Raises:
+            ModelDecodeError: ответ не соответствует `AuthorizedSession`.
+            ApiError: ошибка платформы.
+        """
+        if not force and self._session_cache is not None:
+            return self._session_cache
+        async with self._lock:
+            if not force and self._session_cache is not None:
+                return self._session_cache
+            generation = self._cache_generation
+            data = await self._transport.request_json("GET", CHECK_AUTHORIZED_PATH)
+            session = parse_into(AuthorizedSession, data)
+            # Пока шёл запрос, кэш могли сбросить (например, при переключении
+            # аккаунта): устаревшую сессию не сохраняем.
+            if generation == self._cache_generation:
+                self._session_cache = session
+            return session
 
     async def resolve(self) -> int:
         """Вернуть идентификатор аккаунта текущей сессии.
@@ -50,12 +93,5 @@ class AccountResolver:
         """
         if self._explicit is not None:
             return self._explicit
-        if self._cached is not None:
-            return self._cached
-        async with self._lock:
-            if self._cached is not None:
-                return self._cached
-            data = await self._transport.request_json("GET", CHECK_AUTHORIZED_PATH)
-            session = parse_into(AuthorizedSession, data)
-            self._cached = session.user_data.account_id
-            return self._cached
+        session = await self._session()
+        return session.user_data.account_id

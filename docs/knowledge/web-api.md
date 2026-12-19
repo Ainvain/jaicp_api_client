@@ -1,12 +1,19 @@
 # Веб-API JAICP: проверенные факты
 
-Проверено на облачном инстансе 2026-12-18 веб-сессией (`WebSessionAuth`) с заголовком `Product: botadmin`. Эндпоинты не входят в публичную документацию и могут меняться между сборками.
+Проверено на облачном инстансе 2026-12-18–19 веб-сессией (`WebSessionAuth`) с заголовком `Product: botadmin`. Эндпоинты не входят в публичную документацию и могут меняться между сборками.
 
 ## Общие правила
 
 - `accountId` доступен из `GET /api/accountsadmin/c/authorization/check-authorized`: `userData.accountId`, список доступных аккаунтов — `userData.accounts[].accountId`. — проверено
 - В путях `editorbe` и `integrationadapter` в сегменте `{projectId}` можно передавать `shortName` проекта (например, `demo-project`). — проверено
 - Мутирующие методы требуют `x-xsrf-token` из cookie `XSRF-TOKEN` и `Product: botadmin` (это уже делает веб-сессия ядра). — проверено
+
+## Аккаунты и переключение (accountsadmin)
+
+- `GET /api/accountsadmin/c/authorization/check-authorized`: `userData.accounts[]` содержит элементы с `accountId` (int), `accountShortName` (str), `accountOwner` (bool), `accountVerificationStatus` (str), `countryIsoCode` (str), `permissions` (массив строк), `features` (массив строк), `groups` (массив; форму элементов на тестовом аккаунте проверить не удалось — был пуст). — проверено (облако, 2026-12-19)
+- `POST /api/accountsadmin/c/authorization/select-account`: тело `{"accountId": <int>, "product": "<строка>"}`, нужен `x-xsrf-token`. Для веб-приложения JAICP в облаке `product` — `"jaicp"`. Успех — `200` с пустым телом и обновлением cookie `SELECTED_ACCOUNT`; повторный выбор текущего аккаунта возвращает `200` и не меняет активный. — проверено (облако, 2026-12-19)
+- Неверный `product` или недоступный аккаунт: `403` с `accountsadmin.user.access.forbidden`, сессия остаётся на прежнем аккаунте. — проверено (облако, 2026-12-19)
+- Переход на **другой** доступный аккаунт (смена `userData.accountId` после `select-account`) на облаке не проверялся: в тестовой учётной записи один аккаунт. On-prem 2026.1/2026.2 и значение `product` на on-prem — требует проверки.
 
 ## Переменные среды проекта (editorbe)
 

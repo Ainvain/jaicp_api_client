@@ -4,13 +4,16 @@
 сервисы пакета изолируют их от публичного контура.
 """
 
+from jaicp_api_client.errors import AccountSwitchError
 from jaicp_api_client.web.account import AccountResolver
+from jaicp_api_client.web.accounts import AccountService
 from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.client import WebClient
 from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
 from jaicp_api_client.web.logs import ServerLogIterator, ServerLogsService
 from jaicp_api_client.web.models import (
+    Account,
     AccountRef,
     AuthorizedSession,
     ContentFile,
@@ -30,8 +33,11 @@ from jaicp_api_client.web.secrets import SecretsService
 from jaicp_api_client.web.test_widget import TestWidgetChat, TestWidgetService
 
 __all__ = [
+    "Account",
     "AccountRef",
     "AccountResolver",
+    "AccountService",
+    "AccountSwitchError",
     "AuthorizedSession",
     "ContentFile",
     "ContentFileInfo",

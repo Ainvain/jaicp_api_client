@@ -380,6 +380,24 @@ class ReportParseError(JaicpError):
     """Не удалось разобрать CSV- или XLSX-отчёт."""
 
 
+class AccountSwitchError(JaicpError):
+    """После переключения активным стал не тот аккаунт, что запрошен.
+
+    Идентификаторы доступны атрибутами и не попадают в `str`/`repr`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        requested_account_id: int,
+        actual_account_id: int,
+    ) -> None:
+        super().__init__(message)
+        self.requested_account_id = requested_account_id
+        self.actual_account_id = actual_account_id
+
+
 def parse_retry_after(value: str | None) -> float | None:
     """Разобрать `Retry-After`: принимается только неотрицательное число секунд."""
     if value is None:

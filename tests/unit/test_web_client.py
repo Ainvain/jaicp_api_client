@@ -352,3 +352,62 @@ def test_web_exports_test_widget_api() -> None:
         assert name in web.__all__, name
         assert getattr(web, name) is obj
     assert "TestWidgetTimeoutError" not in web.__all__
+
+
+async def test_accounts_service_bound_in_init_and_from_transport() -> None:
+    from jaicp_api_client.web.accounts import AccountService
+
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        assert isinstance(client.accounts, AccountService)
+        assert client.accounts._transport is client._transport  # type: ignore[attr-defined]
+        assert client.accounts._resolver is client._account  # type: ignore[attr-defined]
+
+    transport = _transport(lambda request: httpx.Response(200, json={}))
+    client2 = WebClient.from_transport(transport)
+    assert isinstance(client2.accounts, AccountService)
+    assert client2.accounts._transport is transport  # type: ignore[attr-defined]
+    assert client2.accounts._resolver is client2._account  # type: ignore[attr-defined]
+
+
+async def test_accounts_list_via_facade_uses_botadmin_header_and_check_path() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "userData": {
+                    "accountId": 1001,
+                    "accounts": [{"accountId": 1001, "accountShortName": "demo"}],
+                }
+            },
+        )
+
+    external = httpx.AsyncClient(base_url=BASE, transport=httpx.MockTransport(handler))
+    transport = HttpTransport(
+        base_url=BASE,
+        config=JaicpConfig(base_url=BASE),
+        client=external,
+        default_headers={"Product": "botadmin"},
+    )
+    client = WebClient.from_transport(transport)
+    accounts = await client.accounts.list()
+
+    assert [(account.account_id, account.is_current) for account in accounts] == [(1001, True)]
+    assert seen[0].url.path == "/api/accountsadmin/c/authorization/check-authorized"
+    assert seen[0].headers["Product"] == "botadmin"
+
+
+async def test_accounts_switch_rejected_for_explicit_account_id_on_client() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    client = WebClient.from_transport(_transport(handler), account_id=777)
+
+    with pytest.raises(ConfigurationError):
+        await client.accounts.switch(1001)
+    assert seen == []

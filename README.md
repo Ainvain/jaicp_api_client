@@ -156,6 +156,24 @@ async with WebClient(config=config, auth=auth) as client:  # Product: botadmin �
 - Это нестабильные endpoints: для автоматизации используйте отдельную учётную запись, сессия привязана к последнему использованному аккаунту.
 - Git через публичный API: `PublicClient` + `ProjectCreate(git_repository=GitRepositoryConnection(...), template=ProjectTemplate(...))` (`GitRepositoryConnection` и `ProjectTemplate` импортируются из `jaicp_api_client.models`), предупреждения в `Project.warnings`, привязка канала к ветке — `ChannelCreate/ChannelUpdate(repository_reference=RepositoryReference(type="BRANCH", value="main"))`. OAuth-интеграции GitHub/Bitbucket в клиент не входят.
 
+### Выбор аккаунта
+
+`WebClient.accounts` (`AccountService`) читает список доступных пользователю аккаунтов из `check-authorized` и явно переключает активный аккаунт веб-сессии:
+
+```python
+async with WebClient(config=config, auth=auth) as client:
+    accounts = await client.accounts.list()
+    current = next(item for item in accounts if item.is_current)
+    switched = await client.accounts.switch(current.account_id)
+    assert switched.is_current
+    assert await client.account_id() == current.account_id
+```
+
+- `list()` возвращает `Account` в порядке платформы; активный аккаунт веб-сессии помечается `is_current=True`, при его отсутствии в списке добавляется синтезированная запись. Кэш `accountId` резолвера обновляется.
+- `switch(account_id, product=...)` вызывает `POST /api/accountsadmin/c/authorization/select-account` с `{"accountId", "product"}`; по умолчанию `product="jaicp"` (проверено на облаке), значение можно переопределить для другого продукта/инсталляции. Возвращает новый активный `Account`; при несовпадении активного аккаунта поднимается `AccountSwitchError`.
+- `WebClient(account_id=...)` с явным идентификатором запрещает `switch()` (`ConfigurationError`), чтобы не рассогласовать сессию и пути сервисов; `list()` при этом показывает активный аккаунт веб-сессии.
+- Переключение — только явное действие: сессия привязана к последнему использованному аккаунту, не запускайте `switch()` параллельно с операциями, которые должны выполняться на прежнем аккаунте, и используйте отдельную учётную запись для автоматизации. Переход на другой аккаунт покрыт unit-тестами; условная ветка E2E выполняется только при наличии двух аккаунтов и на облачной тестовой учётке с одним аккаунтом не запускалась. На on-prem переход на другой аккаунт также требует проверки.
+
 ## NLP Direct API: интенты, сущности, обучение и разбор
 
 Фасад `NlpDirectClient` работает с NLP Direct API проекта по токену в пути запроса. Токен — UUID: его можно получить через веб-сессию (`WebClient.nlp_token`) или задать вручную. Базовый URL берётся из `config.base_url` (`<host>/cailapub/api/caila/p/<token>/...`); для нестандартной маршрутизации используйте `NlpDirectClient.from_transport(transport, token=...)`.

@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from jaicp_api_client.errors import (
+    AccountSwitchError,
     ApiError,
     AuthenticationError,
     JaicpError,
@@ -461,3 +462,18 @@ def test_report_parse_error_keeps_only_message() -> None:
     assert not issubclass(ReportParseError, ReportError)
     assert str(exc) == "Не удалось разобрать CSV-отчёт"
     assert exc.args == ("Не удалось разобрать CSV-отчёт",)
+
+
+def test_account_switch_error_hides_ids() -> None:
+    exc = AccountSwitchError(
+        "Активный аккаунт не совпал",
+        requested_account_id=1001,
+        actual_account_id=2002,
+    )
+
+    assert isinstance(exc, JaicpError)
+    assert exc.requested_account_id == 1001
+    assert exc.actual_account_id == 2002
+    assert str(exc) == "Активный аккаунт не совпал"
+    assert "1001" not in repr(exc)
+    assert "2002" not in repr(exc)

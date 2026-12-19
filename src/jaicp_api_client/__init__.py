@@ -5,6 +5,7 @@ import logging
 from jaicp_api_client.client import PublicClient
 from jaicp_api_client.config import JaicpConfig
 from jaicp_api_client.errors import (
+    AccountSwitchError,
     ApiError,
     AuthenticationError,
     ConfigurationError,
@@ -169,7 +170,10 @@ from jaicp_api_client.services import (
 )
 from jaicp_api_client.version import __version__
 from jaicp_api_client.web import (
+    Account,
+    AccountRef,
     AccountResolver,
+    AccountService,
     ContentFile,
     ContentFileInfo,
     ContentTree,
@@ -219,7 +223,11 @@ __all__ = [
     "TRAINING_STATUSES",
     "TRANSFER_TO_OPERATOR_METHODS",
     "TRANSFER_TO_OPERATOR_OPTIONS",
+    "Account",
+    "AccountRef",
     "AccountResolver",
+    "AccountService",
+    "AccountSwitchError",
     "AnalyticsFilter",
     "AnalyzeRequest",
     "AnalyzeResponse",

@@ -9,7 +9,13 @@ import pytest
 from jaicp_api_client.errors import ModelDecodeError
 from jaicp_api_client.models.base import parse_into
 from jaicp_api_client.secrets import Secret
-from jaicp_api_client.web.models import AuthorizedSession, EnvVar, SecretMetadata
+from jaicp_api_client.web.models import (
+    Account,
+    AccountRef,
+    AuthorizedSession,
+    EnvVar,
+    SecretMetadata,
+)
 
 
 def _envvar_payload() -> dict[str, object]:
@@ -126,3 +132,139 @@ def test_schema_keys_match_web_api() -> None:
         "updateDate",
         "lastUserId",
     }
+
+
+def test_account_parses_all_fields_and_hides_details() -> None:
+    account = parse_into(
+        Account,
+        {
+            "accountId": 1001,
+            "accountShortName": "demo-account",
+            "accountOwner": True,
+            "accountVerificationStatus": "ACCOUNT_VERIFIED",
+            "countryIsoCode": "RU",
+            "permissions": ["PROJECTS_READ", "PROJECTS_WRITE"],
+            "features": ["analytics"],
+            "groups": [{"id": 1, "name": "demo-group"}],
+            "extraField": "extra-secret",
+        },
+    )
+
+    assert account.account_id == 1001
+    assert account.account_short_name == "demo-account"
+    assert account.account_owner is True
+    assert account.account_verification_status == "ACCOUNT_VERIFIED"
+    assert account.country_iso_code == "RU"
+    assert account.permissions == ["PROJECTS_READ", "PROJECTS_WRITE"]
+    assert account.features == ["analytics"]
+    assert account.groups == [{"id": 1, "name": "demo-group"}]
+    assert account.is_current is False
+    assert account.model_extra == {"extraField": "extra-secret"}
+    assert repr(account) == "Account(is_current=False)"
+    assert str(account) == "Account(is_current=False)"
+    for secret in (
+        "1001",
+        "demo-account",
+        "PROJECTS_READ",
+        "analytics",
+        "demo-group",
+        "extra-secret",
+    ):
+        assert secret not in repr(account)
+        assert secret not in str(account)
+
+
+def test_account_minimal_and_null_list_defaults() -> None:
+    minimal = parse_into(Account, {"accountId": 1001})
+    assert minimal.account_short_name is None
+    assert minimal.account_owner is None
+    assert minimal.is_current is False
+    assert minimal.permissions == []
+    assert minimal.features == []
+    assert minimal.groups == []
+
+    with_nulls = parse_into(
+        Account,
+        {
+            "accountId": 1001,
+            "permissions": None,
+            "features": None,
+            "groups": None,
+        },
+    )
+    assert with_nulls.permissions == []
+    assert with_nulls.features == []
+    assert with_nulls.groups == []
+
+
+def test_account_groups_accepts_arbitrary_json_elements() -> None:
+    account = parse_into(Account, {"accountId": 1001, "groups": ["group-a", 1, {"x": True}]})
+
+    assert account.groups == ["group-a", 1, {"x": True}]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"accountId": True},
+        {"accountId": 0},
+        {"accountId": -1},
+        {"accountId": "1001"},
+        {"accountId": 1001, "accountOwner": 1},
+        {"accountId": 1001, "accountOwner": 0},
+        {"accountId": 1001, "accountOwner": "true"},
+        {"accountId": 1001, "permissions": ["ok", 1]},
+        {"accountId": 1001, "accountOwner": "bad-secret-value"},
+        {"accountId": 1001, "features": "x"},
+        {"accountId": 1001, "groups": {"a": 1}},
+    ],
+)
+def test_account_rejects_invalid_field_types(payload: dict[str, object]) -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_into(Account, payload)
+
+    assert exc_info.value.model == "Account"
+    assert "bad-secret-value" not in str(exc_info.value)
+
+
+def test_account_ignores_incoming_current_flags() -> None:
+    account = parse_into(
+        Account,
+        {"accountId": 1001, "isCurrent": True, "is_current": True},
+    )
+
+    assert account.is_current is False
+    assert "isCurrent" not in account.model_extra
+    assert "is_current" not in account.model_extra
+
+
+def test_authorized_session_normalizes_null_accounts() -> None:
+    session = parse_into(AuthorizedSession, {"userData": {"accountId": 1001, "accounts": None}})
+
+    assert session.user_data.accounts == []
+
+
+def test_authorized_session_rejects_non_list_accounts() -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_into(AuthorizedSession, {"userData": {"accountId": 1001, "accounts": "x"}})
+
+    assert exc_info.value.model == "AuthorizedSession"
+    assert exc_info.value.field_path == "userData.accounts"
+
+
+def test_account_ref_is_compatibility_alias() -> None:
+    from jaicp_api_client.web.models import Account
+
+    assert AccountRef is Account
+
+
+@pytest.mark.parametrize("account_id", [True, False, 0, -1, "1001"])
+def test_authorized_session_rejects_invalid_account_id(account_id: object) -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_into(
+            AuthorizedSession,
+            {"userData": {"accountId": account_id, "accounts": []}},
+        )
+
+    assert exc_info.value.model == "AuthorizedSession"
+    assert exc_info.value.field_path == "userData.accountId"

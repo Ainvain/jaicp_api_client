@@ -7,6 +7,7 @@ from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.http.auth import WebSessionAuth
 from jaicp_api_client.http.transport import HttpTransport
 from jaicp_api_client.web.account import AccountResolver
+from jaicp_api_client.web.accounts import AccountService
 from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
@@ -24,6 +25,7 @@ class WebClient:
     `accountId` из текущей сессии. Эндпоинты могут меняться между сборками.
     """
 
+    accounts: AccountService
     envvars: EnvVarsService
     secrets: SecretsService
     backup: ProjectBackupService
@@ -98,6 +100,7 @@ class WebClient:
         return instance
 
     def _bind_services(self) -> None:
+        self.accounts = AccountService(self._transport, self._account)
         self.envvars = EnvVarsService(
             self._transport, self._account, auto_apply=self._auto_apply_envvars
         )
