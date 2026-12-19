@@ -24,6 +24,7 @@ from jaicp_api_client.version import __version__
 logger = logging.getLogger(__name__)
 
 type QueryParamValue = str | bool | int
+type RequestTimeout = float | httpx.Timeout
 type QueryParams = (
     Mapping[str, QueryParamValue | Sequence[QueryParamValue]]
     | list[tuple[str, QueryParamValue]]
@@ -155,7 +156,7 @@ class HttpTransport:
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
         files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
-        timeout: float | None = None,
+        timeout: RequestTimeout | None = None,
     ) -> httpx.Response:
         """Выполнить HTTP-запрос и вернуть ответ 2xx.
 
@@ -167,7 +168,7 @@ class HttpTransport:
             files: Поля multipart-формы: имя поля → `(filename, content, content_type)`.
                 Нельзя сочетать с `json`.
             headers: Заголовки запроса (перекрывают заголовки по умолчанию).
-            timeout: Таймаут на запрос; по умолчанию — из конфигурации.
+            timeout: Таймаут на запрос (число или `httpx.Timeout`); по умолчанию — из конфигурации.
 
         Returns:
             Ответ `httpx.Response` со статусом 2xx.
@@ -235,7 +236,7 @@ class HttpTransport:
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
         files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
-        timeout: float | None = None,
+        timeout: RequestTimeout | None = None,
     ) -> Any:
         """Выполнить запрос и разобрать JSON-ответ.
 
@@ -249,7 +250,7 @@ class HttpTransport:
             files: Поля multipart-формы: имя поля → `(filename, content, content_type)`;
                 нельзя сочетать с `json`.
             headers: Заголовки запроса.
-            timeout: Таймаут на запрос.
+            timeout: Таймаут на запрос (число или `httpx.Timeout`).
 
         Returns:
             Разобранный JSON или `None`.
@@ -335,10 +336,46 @@ class HttpTransport:
                 "Не удалось настроить HTTP-клиент: проверьте ca_bundle и proxy"
             ) from exc
 
-    def _validate_request_args(self, path: str, timeout: float | None) -> None:
+    def timeout_with_read(self, read_timeout: float) -> httpx.Timeout:
+        """Собрать таймаут запроса, переопределив только фазу чтения.
+
+        Остальные фазы (`connect`, `write`, `pool`) берутся из конфигурации.
+
+        Args:
+            read_timeout: Минимальный таймаут чтения в секундах, больше 0.
+
+        Returns:
+            `httpx.Timeout` с read-таймаутом не меньше настроенного и фазами из конфигурации.
+
+        Raises:
+            ConfigurationError: `read_timeout` не положительное число.
+        """
+        if (
+            isinstance(read_timeout, bool)
+            or not isinstance(read_timeout, int | float)
+            or not read_timeout > 0
+        ):
+            raise ConfigurationError("read_timeout должен быть положительным")
+        config = self._config
+        return httpx.Timeout(
+            max(config.read_timeout, float(read_timeout)),
+            connect=config.connect_timeout,
+            write=config.write_timeout,
+            pool=config.pool_timeout,
+        )
+
+    def _validate_request_args(self, path: str, timeout: RequestTimeout | None) -> None:
         if not path.startswith("/"):
             raise ConfigurationError("path запроса должен начинаться с /")
-        if timeout is not None and not timeout > 0:
+        if timeout is None:
+            return
+        if isinstance(timeout, httpx.Timeout):
+            for phase in ("connect", "read", "write", "pool"):
+                value = getattr(timeout, phase)
+                if value is None or value <= 0:
+                    raise ConfigurationError("timeout: все фазы должны быть положительными")
+            return
+        if isinstance(timeout, bool) or not isinstance(timeout, int | float) or not timeout > 0:
             raise ConfigurationError("timeout должен быть положительным")
 
     async def _send_once(
@@ -350,7 +387,7 @@ class HttpTransport:
         json: Any,
         files: Mapping[str, tuple[str, bytes, str]] | None,
         headers: Mapping[str, str] | None,
-        timeout: float | None,
+        timeout: RequestTimeout | None,
     ) -> tuple[httpx.Response, int | None]:
         generation: int | None = None
         if self._auth is not None:

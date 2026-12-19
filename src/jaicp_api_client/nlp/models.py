@@ -2,27 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from pydantic import Field, field_validator
 
-from jaicp_api_client.models.base import ApiModel
+from jaicp_api_client.models.base import ApiModel, epoch_ms_to_datetime
 from jaicp_api_client.models.pagination import Pagination
 from jaicp_api_client.models.project import ProjectSettings
-
-
-def _epoch_ms_to_datetime(value: object) -> datetime | None:
-    """Перевести epoch-мс платформы в `datetime` UTC; 0 и `None` — `None`."""
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise ValueError("время должно быть числом миллисекунд")
-    if value == 0:
-        return None
-    return datetime.fromtimestamp(value / 1000, tz=UTC)
 
 
 class WordAnnotations(ApiModel):
@@ -266,7 +253,7 @@ class TrainingStatus(ApiModel):
     @classmethod
     def _parse_ms_date(cls, value: object) -> datetime | None:
         """Перевести epoch-мс платформы в `datetime` UTC."""
-        return _epoch_ms_to_datetime(value)
+        return epoch_ms_to_datetime(value)
 
 
 class KnownSlot(ApiModel):

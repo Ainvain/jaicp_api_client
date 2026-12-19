@@ -2,12 +2,41 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic.alias_generators import to_camel
 
 from jaicp_api_client.errors import ModelDecodeError
+
+
+def epoch_ms_to_datetime(value: object) -> datetime | None:
+    """Перевести epoch-мс платформы в `datetime` UTC; 0 и `None` — `None`.
+
+    Aware `datetime` возвращается как есть, naive `datetime` получает UTC.
+
+    Args:
+        value: epoch-мс, `datetime`, `None`.
+
+    Returns:
+        `datetime` в UTC или `None`.
+
+    Raises:
+        ValueError: значение не является числом миллисекунд или `datetime`.
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError("время должно быть числом миллисекунд")
+    if value == 0:
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        raise ValueError("время вне допустимого диапазона") from None
 
 
 class ApiModel(BaseModel):

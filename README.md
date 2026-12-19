@@ -7,6 +7,7 @@ Python-клиент и MCP-сервер для платформы [JAICP](https:
 - Публичный API платформы `/api/v1/*`: проекты, каналы, чат, отчёты.
 - API веб-интерфейса (editorbe, restapi): публикация кода, деплой с автотестами, логи. Без него часть операций платформы недоступна.
 - NLP Direct API: интенты, сущности и словари, обучение, экспорт/импорт, разбор фраз, словарь опечаток.
+- Проверка и публикация: публикация в канал через Channel API + Async API и загрузка кода локального проекта через веб-API.
 - MCP-сервер: те же операции как инструменты для AI-агентов.
 
 Клиент рассчитан на облачную JAICP и на on-prem без доступа в интернет: адрес платформы, CA-бандл, прокси и таймауты настраиваются, телеметрии нет.
@@ -213,6 +214,104 @@ async with NlpDirectClient(config=config, token=token) as nlp:
 - Токен хранится в `Secret` и маскируется в `repr`/`str`, собственных логах и URL/исключениях библиотеки (`TransportError`, `ApiError`, `ResponseDecodeError`). `httpx` 0.29 логирует URL запроса на INFO, поэтому поднимите логгер `httpx` до `WARNING` или выше.
 - Разрушительные операции: `project.import_data` заменяет NLU-данные проекта, `speller.upload` заменяет словарь опечаток, `nlp_token.create`/`delete` отзывают действующий токен (ломает параллельные CI), `entities.replace_records([])` очищает словарь, импорт интентов зависит от `strategy`. Предупреждайте пользователя или делайте резервную копию.
 - `NlpTokenService` использует недокументированный веб-endpoint `/cailapub/api/caila/accounts/{accountId}/projects/{shortName}/...`, проверенный на облаке; на on-prem его доступность нужно проверять отдельно. Для нестандартного транспорта используйте `NlpDirectClient.from_transport(transport, token=...)` — внешний транспорт клиент не закрывает.
+
+## Проверка и публикация
+
+R4 закрывает два пути CI к публикации бота в канал.
+
+**Внешний Git.** Проект создаётся с внешним репозиторием и веткой (`ProjectCreate` с
+`git_repository`/`git_integration`), канал привязывается к ветке
+(`ChannelCreate/ChannelUpdate(repository_reference=RepositoryReference(type="BRANCH", value="main"), is_auto_deploy=True)`);
+при `git push` в ветку платформа публикует бота автоматически. Для ручного запуска
+из CI используйте `PublicClient.deploy` (ниже) — он работает и для Git-, и для
+локального проекта.
+
+**Локальный проект.** Код загружается через `WebClient.content` или архивом через
+`WebClient.backup.import_project`, затем фиксируется `content.push` и публикуется
+через `PublicClient.deploy`:
+
+```python
+import os
+
+from jaicp_api_client import (
+    DeployError,
+    DeployPlatformError,
+    DeployRequest,
+    DeploySyntaxError,
+    DeployTestsFailedError,
+    DeployTimeoutError,
+    JaicpConfig,
+    PublicClient,
+    WebClient,
+    WebSessionAuth,
+    BearerAuth,
+)
+
+config = JaicpConfig.from_env()
+web_auth = WebSessionAuth(os.environ["JAICP_EMAIL"], os.environ["JAICP_PASSWORD"])
+
+async with WebClient(config=config, auth=web_auth) as web:
+    tree = await web.content.tree("demo-project")
+    main = await web.content.read_file("demo-project", "/src/main.sc")
+    await web.content.write_file("demo-project", "/src/main.sc", "theme: /\n", force=True)
+    await web.content.delete_file("demo-project", "/src/old.sc")
+    await web.content.push("demo-project", "update scenario")
+    # Целиком архивом: await web.backup.import_project("demo-project", archive, commit=True)
+
+async with PublicClient(config=config, auth=BearerAuth(os.environ["JAICP_TOKEN"])) as public:
+    handle = await public.deploy.deploy(
+        DeployRequest(
+            project_short_name="demo-project",
+            bot_id="demo-project-11",
+            skip_tests=False,
+            run_tests_in_background=False,
+            force_deploy=True,
+        )
+    )
+    try:
+        result = await public.deploy.wait_for_deploy(
+            handle.request_id, timeout=300, poll_interval=1.0
+        )
+        assert result.status == "ok"
+    except DeploySyntaxError as exc:
+        print("Ошибки синтаксиса:", [(i.file, i.line, i.column, i.message) for i in exc.issues])
+    except DeployTestsFailedError as exc:
+        print("Провал тестов:", [(e.file, e.test_case, e.line, e.message) for e in exc.test_errors])
+    except (DeployPlatformError, DeployTimeoutError) as exc:
+        print("Публикация не завершилась:", str(exc))
+    except DeployError as exc:
+        print("Ошибка публикации:", exc.request_id, exc.status)
+```
+
+Режимы тестов: `skip_tests=True` — без автотестов; `skip_tests=False,
+run_tests_in_background=False` — сначала тесты, затем публикация; `skip_tests=False,
+run_tests_in_background=True` — тесты в фоне (при падающих тестах async-событие
+может вернуть как `testFailed`, так и `ok`: деплой завершается до фоновых тестов;
+для гарантированной ошибки `DeployTestsFailedError` используйте режим «сначала
+тесты»). Запуск и ожидание разделены: `deploy()` возвращает `DeployHandle`, а
+`wait_for_deploy()` опрашивает `GET /api/v1/async/events` с инжектируемыми часами.
+Типизированные ошибки: `DeploySyntaxError` (`deployFailed`), `DeployTestsFailedError`
+(`testFailed`), `DeployPlatformError` (ошибка платформы/неизвестный статус),
+`DeployTimeoutError` (истёк `timeout`). Сырой `output`, `payload` и `userLogin` не
+попадают в `str`/`repr` моделей и исключений, но `model_dump()`/`model_dump_json()`
+их раскрывают — дампы не логируйте.
+
+`PublicClient.async_events.get_events(request_id=..., timeout=..., start_time=...)`
+даёт доступ к Async API напрямую: `timeout` — секунды long polling; для запроса с
+заданным `timeout` read-таймаут HTTP поднимается до
+`max(read_timeout конфигурации, timeout + 5.0)`, остальные фазы таймаута не меняются.
+
+Особенности локальной загрузки:
+
+- `content.write_file`, `content.delete_file` и `content.push` изменяют проект; путь
+  файла проверяется (`/src/main.sc`, без `..` и завершающего `/`), сообщение `push`
+  не может быть пустым. Веб-эндпоинты `content/*` недокументированы и проверены на
+  облаке; на on-prem их доступность нужно проверять отдельно.
+- `write_file` отправляет `{"name": file_path, "content": content}` и query `force`;
+  `delete_file` — `DELETE` с query `file`; `push` — `POST content/push` с
+  `commitMessage`.
+- Линтер и `/validate` в клиент R4 не входят: проверка в CI — это публикация,
+  автотесты и разбор `DeploySyntaxError`/`DeployTestsFailedError`.
 
 ## Переменные окружения
 

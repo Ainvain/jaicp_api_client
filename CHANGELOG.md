@@ -30,6 +30,11 @@
 - `NlpTokenService` в `WebClient` (`nlp_token`): идемпотентное чтение/выпуск, ротация и отзыв токена через веб-сессию; голый UUID в ответе проверяется и возвращается как `Secret`.
 - Маскирование токена в пути: `HttpTransport(sensitive_url_values=...)`, `add_sensitive_url_values`, повторяющиеся query-параметры `params`, `secrets` в `mask_url` и исключениях (`ApiError`, `RateLimitError`, `TransportError`, `ResponseDecodeError`), `validate_intent_path`.
 - База знаний `docs/knowledge/nlp-direct-api.md`, раздел README по NLP Direct API и E2E-сценарии R3.
+- `AsyncEventService` (`PublicClient.async_events`): `GET /api/v1/async/events` с long polling, разбор `response` массивом и JSON-строкой, подъём только read-таймаута с запасом 5 с.
+- `DeployService` (`PublicClient.deploy`): запуск `POST /api/v1/async/bot-channels/deploy`, ожидание через Async API, типизированные ошибки `DeploySyntaxError`, `DeployTestsFailedError`, `DeployPlatformError`, `DeployTimeoutError`; разбор ошибок синтаксиса и автотестов из `output`.
+- `ProjectContentService` (`WebClient.content`): `tree`, `read_file`, `write_file`, `delete_file`, `push` для локальной загрузки кода через веб-API; модели `ContentTree`, `ContentFileInfo`, `ContentFile`; `validate_file_path`.
+- `HttpTransport`: поддержка `httpx.Timeout` в `request`/`request_json` и метод `timeout_with_read`; общий `epoch_ms_to_datetime` для моделей R3/R4.
+- База знаний `docs/knowledge/deploy.md` с фактами по публикации, Async API и `content/*`, исправления `public-api.md`/`platform.md`, раздел README «Проверка и публикация» и E2E-сценарии R4.
 
 ### Fixed
 

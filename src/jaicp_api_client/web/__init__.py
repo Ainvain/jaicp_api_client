@@ -7,10 +7,14 @@
 from jaicp_api_client.web.account import AccountResolver
 from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.client import WebClient
+from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
 from jaicp_api_client.web.models import (
     AccountRef,
     AuthorizedSession,
+    ContentFile,
+    ContentFileInfo,
+    ContentTree,
     EnvVar,
     SecretMetadata,
     UserData,
@@ -22,10 +26,14 @@ __all__ = [
     "AccountRef",
     "AccountResolver",
     "AuthorizedSession",
+    "ContentFile",
+    "ContentFileInfo",
+    "ContentTree",
     "EnvVar",
     "EnvVarsService",
     "NlpTokenService",
     "ProjectBackupService",
+    "ProjectContentService",
     "SecretMetadata",
     "SecretsService",
     "UserData",

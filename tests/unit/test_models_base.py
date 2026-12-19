@@ -115,3 +115,39 @@ def test_parse_string_list_rejects_bad_without_values(bad: object) -> None:
     assert exc_info.value.model == "list[str]"
     assert "text" not in str(exc_info.value)
     assert "42" not in str(exc_info.value)
+
+
+def test_epoch_ms_to_datetime_converts_ms_and_handles_empty() -> None:
+    from datetime import UTC, datetime
+
+    from jaicp_api_client.models.base import epoch_ms_to_datetime
+
+    expected = datetime.fromtimestamp(1_700_000_000_000 / 1000, tz=UTC)
+    assert epoch_ms_to_datetime(1_700_000_000_000) == expected
+    assert epoch_ms_to_datetime(1_700_000_000_000).tzinfo is UTC
+    assert epoch_ms_to_datetime(None) is None
+    assert epoch_ms_to_datetime(0) is None
+
+
+def test_epoch_ms_to_datetime_preserves_aware_and_normalizes_naive() -> None:
+    from datetime import UTC, datetime, timedelta, timezone
+
+    from jaicp_api_client.models.base import epoch_ms_to_datetime
+
+    aware = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=3)))
+    assert epoch_ms_to_datetime(aware) is aware
+    naive = datetime(2026, 1, 2, 3, 4, 5)
+    normalized = epoch_ms_to_datetime(naive)
+    assert normalized == naive.replace(tzinfo=UTC)
+    assert normalized is not None and normalized.tzinfo is UTC
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, False, "2026-01-02", [], {}, 10**100, float("inf"), float("nan")],
+)
+def test_epoch_ms_to_datetime_rejects_bad_types(value: object) -> None:
+    from jaicp_api_client.models.base import epoch_ms_to_datetime
+
+    with pytest.raises(ValueError):
+        epoch_ms_to_datetime(value)

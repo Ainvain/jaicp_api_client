@@ -18,5 +18,6 @@
 | [`public-api.md`](public-api.md) | карта публичных API: Project, Channel, Reporter, NLP Direct, Chat, Async |
 | [`web-api.md`](web-api.md) | проверенные веб-endpoints: переменные среды, секреты, экспорт и импорт, Git |
 | [`nlp-direct-api.md`](nlp-direct-api.md) | NLP Direct API: токен, интенты, сущности, обучение, разбор, speller, экспорт |
+| [`deploy.md`](deploy.md) | публикация в канал, Async API, шаблон проекта и загрузка кода (content) |
 
 Новые темы: `auth.md`, `projects.md`, `deploy.md`, `chat.md`, `logs.md`, `mcp.md` — по мере накопления фактов.

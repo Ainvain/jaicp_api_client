@@ -27,6 +27,14 @@ from jaicp_api_client.models.channel import (
     Sizes,
     SoundNotification,
 )
+from jaicp_api_client.models.deploy import (
+    AsyncEvent,
+    DeployHandle,
+    DeploymentResult,
+    DeployRequest,
+    DeploySyntaxIssue,
+    DeployTestError,
+)
 from jaicp_api_client.models.enums import (
     BOT_CHANNELS_TYPES,
     CALLS_BOT_CHANNEL_TYPES,
@@ -128,6 +136,7 @@ __all__ = [
     "AsmAsrConfig",
     "AsrConfig",
     "AsrTtsDiagnosticModeConfig",
+    "AsyncEvent",
     "AudioToken",
     "AudiogramTtsConfig",
     "Avatar",
@@ -148,6 +157,11 @@ __all__ = [
     "ClassicMLSettings",
     "Cleanup",
     "CnnSettings",
+    "DeployHandle",
+    "DeployRequest",
+    "DeploySyntaxIssue",
+    "DeployTestError",
+    "DeploymentResult",
     "EmbedmentContainer",
     "ExtendedProjectSettings",
     "ExternalNluClassificationProperties",

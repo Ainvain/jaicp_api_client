@@ -844,3 +844,46 @@ async def test_add_sensitive_url_values_rejects_plain_string() -> None:
     async with client:
         with pytest.raises(ConfigurationError):
             transport.add_sensitive_url_values("tok-secret")  # type: ignore[arg-type]
+
+
+async def test_request_accepts_httpx_timeout_object() -> None:
+    seen: list[dict[str, float]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.extensions["timeout"]))
+        return httpx.Response(200)
+
+    transport, client = _transport(handler)
+    timeout = httpx.Timeout(2.0, connect=1.0, write=3.0, pool=4.0)
+    async with client:
+        await transport.request("GET", "/x", timeout=timeout)
+
+    assert seen[0] == {"connect": 1.0, "read": 2.0, "write": 3.0, "pool": 4.0}
+
+
+async def test_timeout_with_read_changes_only_read_phase() -> None:
+    config = _config(connect_timeout=1.0, read_timeout=2.0, write_timeout=3.0, pool_timeout=4.0)
+    transport, client = _transport(lambda request: httpx.Response(200), config=config)
+    async with client:
+        timeout = transport.timeout_with_read(10.5)
+
+    assert timeout == httpx.Timeout(10.5, connect=1.0, write=3.0, pool=4.0)
+
+
+async def test_rejects_non_positive_httpx_timeout_phases() -> None:
+    transport, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        for timeout in (
+            httpx.Timeout(1.0, read=0.0, connect=1.0, write=1.0, pool=1.0),
+            httpx.Timeout(1.0, connect=-1.0, read=1.0, write=1.0, pool=1.0),
+        ):
+            with pytest.raises(ConfigurationError):
+                await transport.request("GET", "/x", timeout=timeout)
+
+
+@pytest.mark.parametrize("bad", [True, 0, -1, "1.5"])
+async def test_timeout_with_read_rejects_bad_values(bad: object) -> None:
+    transport, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        with pytest.raises(ConfigurationError):
+            transport.timeout_with_read(bad)  # type: ignore[arg-type]

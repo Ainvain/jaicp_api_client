@@ -179,3 +179,35 @@ async def test_nlp_token_bound_with_same_transport_and_account() -> None:
     assert seen[0].headers["Product"] == "botadmin"
     assert client2.nlp_token._transport is client2._transport  # type: ignore[attr-defined]
     assert client2.nlp_token._account is client2._account  # type: ignore[attr-defined]
+
+
+async def test_content_service_bound_with_same_transport_and_account() -> None:
+    from jaicp_api_client.web import ContentTree, ProjectContentService
+
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        assert isinstance(client.content, ProjectContentService)
+        assert client.content._transport is client._transport  # type: ignore[attr-defined]
+        assert client.content._account is client._account  # type: ignore[attr-defined]
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "mainFile": "/src/main.sc",
+                "files": [{"name": "/src/main.sc", "lastModified": 0, "hasLocalChanges": False}],
+                "dependencies": [],
+                "systemDependencies": [],
+            },
+        )
+
+    client2 = WebClient.from_transport(_transport(handler), account_id=77)
+    tree = await client2.content.tree("demo project")
+
+    assert isinstance(tree, ContentTree)
+    assert tree.main_file == "/src/main.sc"
+    assert seen[0].url.path == "/api/editorbe/accounts/77/projects/demo project/content/tree"
+    assert client2.content._transport is client2._transport  # type: ignore[attr-defined]
+    assert client2.content._account is client2._account  # type: ignore[attr-defined]

@@ -97,6 +97,36 @@ def validate_path_segment(value: str, field: str) -> str:
     return quote(value, safe="")
 
 
+def validate_file_path(value: str) -> str:
+    """Проверить абсолютный путь файла проекта.
+
+    Путь должен начинаться с `/`, не быть корнем, не содержать управляющих
+    символов, обратного слэша и сегментов `.`/`..`/пустых. Значение
+    возвращается без URL-кодирования: query кодирует httpx.
+
+    Args:
+        value: Путь файла от корня проекта.
+
+    Returns:
+        Исходный путь без изменений.
+
+    Raises:
+        ConfigurationError: путь пустой или содержит недопустимые части.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigurationError("file_path: путь файла не может быть пустым")
+    if not value.startswith("/") or value == "/":
+        raise ConfigurationError("file_path: путь файла должен начинаться с /")
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ConfigurationError("file_path: управляющие символы запрещены")
+    if "\\" in value:
+        raise ConfigurationError("file_path: обратный слэш запрещён")
+    for segment in value.split("/")[1:]:
+        if segment in ("", ".", "..") or not segment.strip():
+            raise ConfigurationError("file_path: недопустимый сегмент пути")
+    return value
+
+
 def validate_intent_path(value: str) -> str:
     """Проверить путь интента.
 

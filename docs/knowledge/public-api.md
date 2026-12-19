@@ -28,7 +28,7 @@
 - `sortingField` и `sortingOrder` из спецификации облако отвергает с 400 `method_argument_type_mismatch`; сортировку списка делает клиент. — проверено (облако, 2026-12-18)
 - Расширенные настройки проекта в ответе содержат `classificationAlgorithmVersion` числом (`1.0`), а не строкой, как в спецификации; модели принимают число или строку. — проверено (облако, 2026-12-18)
 - `botChannels` в карточке проекта содержит и удалённые каналы: их нет в Channel API и чтение по id даёт 500. Источник истины по каналам — Channel API. — проверено (облако, 2026-12-18)
-- `POST /api/v1/projects` с телом `{"name"}` создаёт проект: 200 с `ProjectDto`; `defaultBranch` = `master`, `contentDirectory` = `.`, `projectSettingsData.language` = `ru`, `classificationAlgorithm` = `sts`; автоматически создаётся один канал. — проверено (облако, 2026-12-18)
+- `POST /api/v1/projects` с телом `{"name"}` создаёт проект: 200 с `ProjectDto`; `defaultBranch` = `master`, `contentDirectory` = `.`, `projectSettingsData.language` = `ru`, `classificationAlgorithm` = `sts`. Канал автоматически не создаётся: `GET /api/v1/bot-channels?projectId=...` вернул `[]`, канал создаётся через `POST /api/v1/bot-channels`. — проверено (облако, 2026-12-19)
 - `template: {"name": "<template-name>"}` с именем встроенного шаблона из спецификации или интерфейса применяется при создании, `templateName` возвращается в проекте. — проверено (облако, 2026-12-18)
 - `POST /api/v1/projects` принимает `projectSettingsData`: созданный проект с `projectSettingsData.language = "ru"` возвращает язык `ru`. — проверено (облако, 2026-12-18)
 - `customData` канала в ответе бывает строкой или объектом; в запросе `POST`/`PUT` передаётся объектом. — проверено (облако, 2026-12-18)
@@ -40,8 +40,8 @@
 
 - `GET`/`POST`/`PUT`/`DELETE /api/v1/bot-channels` — каналы и операторские каналы.
 - `GET /api/v1/bot-channels/{id}`, `GET /api/v1/bot-channels/{botId}/by-bot-id`.
-- `POST /api/v1/async/bot-channels/deploy` — асинхронная публикация бота в канал; тело: `projectShortName`, `botId`, `skipTests`, `runTestsInBackground`, `forceDeploy`, `skipNotifications`; ответ содержит `requestId`.
-- Статус публикации — `GET /api/v1/async/events?requestId=...`, long polling; успех — `isOk: true`. — требует проверки
+- `POST /api/v1/async/bot-channels/deploy` — асинхронная публикация бота в канал; тело: `projectShortName`, `botId`, `skipTests`, `runTestsInBackground`, `forceDeploy`, `skipNotifications`; ответ `200` с пустым телом, `requestId` — в заголовке `Z-Request-id`. Детали и форматы ошибок — в [`deploy.md`](deploy.md). — проверено (облако, 2026-12-19)
+- Статус публикации — `GET /api/v1/async/events?requestId=...`, long polling; формат ответа и событий — в [`deploy.md`](deploy.md). — проверено (облако, 2026-12-19)
 - Канал хранит ссылку на ветку репозитория и флаг автоматической публикации (`isAutoDeploy`).
 - `GET /api/v1/bot-channels?projectId={id}` возвращает `{"items": [...]}`; удалённые каналы в список не попадают. — проверено (облако, 2026-12-18)
 - Ответ канала содержит секреты `accessToken`, `verifyToken`, `applicationToken`; в `PUT` поля `accessToken` и `channelName` обязательны, поэтому частичное обновление — это чтение, слияние и запись. — проверено (облако, 2026-12-18)
@@ -56,8 +56,7 @@
 
 ## Async API
 
-- `GET /api/v1/async/events` — единая точка получения асинхронных результатов: публикация в канал, отчёты Reporter API. Поддерживает long polling. — требует проверки
-- Без готовых событий облако отдаёт `{"response": "[]"}` — строку с JSON внутри, а не массив, как в спецификации. Разбор должен принимать обе формы. — проверено (облако, 2026-12-18)
+- Единая точка асинхронных результатов — `GET /api/v1/async/events` (публикация, отчёты Reporter API); long polling, параметры и разбор `response` (массив или JSON-строка) описаны в [`deploy.md`](deploy.md). — проверено (облако, 2026-12-19)
 
 ## Reporter API
 

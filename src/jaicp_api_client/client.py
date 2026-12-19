@@ -6,12 +6,14 @@ from jaicp_api_client.config import JaicpConfig
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.http.auth import BearerAuth
 from jaicp_api_client.http.transport import HttpTransport
+from jaicp_api_client.services.async_events import AsyncEventService
 from jaicp_api_client.services.channels import ChannelService
+from jaicp_api_client.services.deploy import DeployService
 from jaicp_api_client.services.projects import ProjectService
 
 
 class PublicClient:
-    """Клиент публичного API JAICP: `projects` и `channels`.
+    """Клиент публичного API JAICP: проекты, каналы, публикация и Async API.
 
     Собирает транспорт контура `public` с Bearer-авторизацией. Для тестов
     и нестандартного HTTP-клиента используйте `from_transport`.
@@ -19,6 +21,8 @@ class PublicClient:
 
     projects: ProjectService
     channels: ChannelService
+    async_events: AsyncEventService
+    deploy: DeployService
 
     def __init__(self, *, config: JaicpConfig, auth: BearerAuth) -> None:
         """Создать клиент и собственный transport публичного контура.
@@ -60,6 +64,8 @@ class PublicClient:
     def _bind_services(self) -> None:
         self.projects = ProjectService(self._transport)
         self.channels = ChannelService(self._transport)
+        self.async_events = AsyncEventService(self._transport)
+        self.deploy = DeployService(self._transport)
 
     async def aclose(self) -> None:
         """Закрыть транспорт, если клиент создал его сам."""

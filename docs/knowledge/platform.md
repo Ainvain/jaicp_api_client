@@ -22,6 +22,7 @@
 - `editorbe` deploy игнорирует `skipTests=true`: автотесты запускаются в любом случае. — проверено
 - `POST /restapi/botconfig/{channelId}/publish` учитывает `skipTests` и `runTestsInBackground`; статус читается из `/restapi/botconfig/{channelId}/history`. — проверено
 - Деплой длится десятки секунд. Для MCP-клиентов с таймаутом ~30 с нужен асинхронный запуск и поллинг статуса, а не блокирующее ожидание. — проверено
+- Публичный `POST /api/v1/async/bot-channels/deploy` и Async API проверены на облаке 2026-12-19 — факты и форматы событий в [`deploy.md`](deploy.md); веб-история `/restapi/botconfig/{channelId}/history` остаётся отдельным путём. — проверено
 
 ## Логи
 

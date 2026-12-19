@@ -96,3 +96,37 @@ async def test_logs_do_not_contain_tokens_or_custom_data_secrets(
     assert channel.id == 11
     assert "access-secret-xyz" not in caplog.text
     assert "provider-secret-xyz" not in caplog.text
+
+
+async def test_async_events_and_deploy_services_are_bound() -> None:
+    from jaicp_api_client.models.deploy import DeployRequest
+    from jaicp_api_client.services.async_events import AsyncEventService
+    from jaicp_api_client.services.deploy import DeployService
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/api/v1/async/events":
+            return httpx.Response(200, json={"response": []})
+        if request.url.path == "/api/v1/async/bot-channels/deploy":
+            return httpx.Response(200, headers={"Z-Request-id": "req-1"})
+        return httpx.Response(500)
+
+    transport = _transport(handler)
+    client = PublicClient.from_transport(transport)
+
+    assert isinstance(client.async_events, AsyncEventService)
+    assert isinstance(client.deploy, DeployService)
+    assert client.async_events._transport is transport  # type: ignore[attr-defined]
+    assert client.deploy._transport is transport  # type: ignore[attr-defined]
+
+    events = await client.async_events.get_events(request_id="req-1")
+    handle = await client.deploy.deploy(DeployRequest(project_short_name="demo", bot_id="demo-bot"))
+
+    assert events == []
+    assert handle.request_id == "req-1"
+    assert [request.url.path for request in seen] == [
+        "/api/v1/async/events",
+        "/api/v1/async/bot-channels/deploy",
+    ]

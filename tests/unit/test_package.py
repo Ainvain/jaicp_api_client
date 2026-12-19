@@ -150,3 +150,49 @@ def test_r3_public_api_is_exported() -> None:
         "NAMED_ENTITY_RECORD_TYPES",
         "INTENT_IMPORT_STRATEGIES",
     } <= set(pkg.models.__all__)
+
+
+def test_r4_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "AsyncEventService",
+        "DeployService",
+        "DeployRequest",
+        "DeployHandle",
+        "DeploymentResult",
+        "AsyncEvent",
+        "DeploySyntaxIssue",
+        "DeployTestError",
+        "DeployError",
+        "DeploySyntaxError",
+        "DeployTestsFailedError",
+        "DeployPlatformError",
+        "DeployTimeoutError",
+        "ContentTree",
+        "ContentFileInfo",
+        "ContentFile",
+        "ProjectContentService",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+
+    models_expected = {
+        "DeployRequest",
+        "DeployHandle",
+        "DeploymentResult",
+        "AsyncEvent",
+        "DeploySyntaxIssue",
+        "DeployTestError",
+    }
+    assert models_expected <= set(pkg.models.__all__)
+    services_expected = {"AsyncEventService", "DeployService"}
+    assert services_expected <= set(pkg.services.__all__)
+    web_expected = {
+        "ContentTree",
+        "ContentFileInfo",
+        "ContentFile",
+        "ProjectContentService",
+    }
+    assert web_expected <= set(pkg.web.__all__)

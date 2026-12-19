@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 import httpx
 
 if TYPE_CHECKING:
+    from jaicp_api_client.models.deploy import DeploySyntaxIssue, DeployTestError
     from jaicp_api_client.nlp.models import TrainingStatus
 
 # Ограничение длины тела ответа, сохраняемого в исключении.
@@ -169,6 +170,114 @@ class NlpTrainingError(JaicpError):
         self.status = status
         self.timed_out = timed_out
         self.last_error = last_error
+
+
+class DeployError(JaicpError):
+    """Базовая ошибка публикации в канал.
+
+    Детали (`output`, `error_message`) доступны атрибутами и не попадают в
+    `str(exc)`/`repr(exc)`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: int | None = None,
+        status: str | None = None,
+        output: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.request_id = request_id
+        self.task_id = task_id
+        self.status = status
+        self.output = output
+
+
+class DeploySyntaxError(DeployError):
+    """Публикация завершилась ошибкой синтаксиса (`deployFailed`)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: int | None = None,
+        status: str | None = "deployFailed",
+        output: str | None = None,
+        issues: Sequence[DeploySyntaxIssue] = (),
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+            output=output,
+        )
+        self.issues = list(issues)
+
+
+class DeployTestsFailedError(DeployError):
+    """Публикация завершилась провалом автотестов (`testFailed`)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: int | None = None,
+        status: str | None = "testFailed",
+        output: str | None = None,
+        test_errors: Sequence[DeployTestError] = (),
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+            output=output,
+        )
+        self.test_errors = list(test_errors)
+
+
+class DeployPlatformError(DeployError):
+    """Ошибка публикации на стороне платформы или неизвестный статус."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        task_id: int | None = None,
+        status: str | None = None,
+        output: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            task_id=task_id,
+            status=status,
+            output=output,
+        )
+        self.error_code = error_code
+        self.error_message = error_message
+
+
+class DeployTimeoutError(DeployError):
+    """Истёк таймаут ожидания завершения публикации."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        timeout: float,
+    ) -> None:
+        super().__init__(message, request_id=request_id)
+        self.timeout = timeout
 
 
 def parse_retry_after(value: str | None) -> float | None:

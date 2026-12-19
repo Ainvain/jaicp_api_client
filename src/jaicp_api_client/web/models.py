@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from pydantic import Field, field_validator
 
-from jaicp_api_client.models.base import ApiModel
+from jaicp_api_client.models.base import ApiModel, epoch_ms_to_datetime
 from jaicp_api_client.secrets import Secret
 
 
@@ -71,3 +71,43 @@ class AuthorizedSession(ApiModel):
     """Частичная модель ответа `check-authorized`."""
 
     user_data: UserData
+
+
+def _parse_content_date(value: object) -> datetime | None:
+    """Перевести epoch-мс платформы в `datetime` UTC для content-моделей."""
+    return epoch_ms_to_datetime(value)
+
+
+class ContentFileInfo(ApiModel):
+    """Краткие сведения о файле проекта из `content/tree`."""
+
+    name: str
+    last_modified: datetime | None = None
+    has_local_changes: bool | None = None
+
+    @field_validator("last_modified", mode="before")
+    @classmethod
+    def _parse_last_modified(cls, value: object) -> datetime | None:
+        return _parse_content_date(value)
+
+
+class ContentTree(ApiModel):
+    """Дерево файлов проекта из `GET .../content/tree`."""
+
+    main_file: str | None = None
+    files: list[ContentFileInfo] = Field(default_factory=list)
+    dependencies: list[ContentFileInfo] = Field(default_factory=list)
+    system_dependencies: list[ContentFileInfo] = Field(default_factory=list)
+
+
+class ContentFile(ApiModel):
+    """Содержимое файла проекта из `content/file`."""
+
+    name: str
+    last_modified: datetime | None = None
+    content: str
+
+    @field_validator("last_modified", mode="before")
+    @classmethod
+    def _parse_last_modified(cls, value: object) -> datetime | None:
+        return _parse_content_date(value)

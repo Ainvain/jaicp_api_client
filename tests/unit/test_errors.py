@@ -236,3 +236,105 @@ def test_api_error_from_response_masks_path_secret_for_all_statuses(
     assert error.url == "https://jaicp.example/cailapub/api/caila/p/***/x"
     assert "tok" not in error.url
     assert "tok" not in str(error)
+
+
+def test_deploy_error_base_keeps_details_out_of_text() -> None:
+    from jaicp_api_client.errors import DeployError
+
+    exc = DeployError(
+        "Публикация не удалась",
+        request_id="req-1",
+        task_id=7,
+        status="failed",
+        output="secret-output",
+    )
+
+    assert isinstance(exc, JaicpError)
+    assert exc.request_id == "req-1"
+    assert exc.task_id == 7
+    assert exc.status == "failed"
+    assert exc.output == "secret-output"
+    assert "secret-output" not in str(exc)
+    assert "secret-output" not in repr(exc)
+
+
+def test_deploy_syntax_error_copies_issues_and_hides_them_from_text() -> None:
+    from jaicp_api_client.errors import DeploySyntaxError
+    from jaicp_api_client.models.deploy import DeploySyntaxIssue
+
+    issue = DeploySyntaxIssue(file="src/main.sc", line=1, column=2, message="secret-syntax")
+    issues = [issue]
+    exc = DeploySyntaxError(
+        "Ошибка синтаксиса",
+        request_id="req-1",
+        task_id=7,
+        output="secret-output",
+        issues=issues,
+    )
+    issues.clear()
+
+    assert exc.status == "deployFailed"
+    assert exc.task_id == 7
+    assert exc.issues == [issue]
+    for text in (str(exc), repr(exc)):
+        assert "secret-output" not in text
+        assert "secret-syntax" not in text
+
+
+def test_deploy_tests_failed_error_copies_test_errors_and_hides_them_from_text() -> None:
+    from jaicp_api_client.errors import DeployTestsFailedError
+    from jaicp_api_client.models.deploy import DeployTestError
+
+    error = DeployTestError(file="test.xml", test_case="fail", line=1, message="secret-test")
+    errors = [error]
+    exc = DeployTestsFailedError(
+        "Тесты не прошли",
+        request_id="req-2",
+        task_id=8,
+        output="secret-output",
+        test_errors=errors,
+    )
+    errors.clear()
+
+    assert exc.status == "testFailed"
+    assert exc.task_id == 8
+    assert exc.test_errors == [error]
+    for text in (str(exc), repr(exc)):
+        assert "secret-output" not in text
+        assert "secret-test" not in text
+
+
+def test_deploy_platform_error_hides_error_message_from_text() -> None:
+    from jaicp_api_client.errors import DeployPlatformError
+
+    exc = DeployPlatformError(
+        "Ошибка платформы",
+        request_id="req-3",
+        task_id=9,
+        status="failed",
+        output="secret-output",
+        error_code="deploy.failed",
+        error_message="secret-error-message",
+    )
+
+    assert exc.request_id == "req-3"
+    assert exc.task_id == 9
+    assert exc.status == "failed"
+    assert exc.error_code == "deploy.failed"
+    assert exc.error_message == "secret-error-message"
+    for text in (str(exc), repr(exc)):
+        assert "secret-output" not in text
+        assert "secret-error-message" not in text
+
+
+def test_deploy_timeout_error_has_request_id_and_timeout() -> None:
+    from jaicp_api_client.errors import DeployTimeoutError
+
+    exc = DeployTimeoutError("Таймаут публикации", request_id="req-4", timeout=12.5)
+
+    assert exc.request_id == "req-4"
+    assert exc.timeout == 12.5
+    assert exc.status is None
+    assert exc.task_id is None
+    assert exc.output is None
+    assert "12.5" not in str(exc) or "Таймаут публикации" in str(exc)

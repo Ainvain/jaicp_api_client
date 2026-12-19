@@ -6,6 +6,7 @@ import pytest
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.validation import (
+    validate_file_path,
     validate_intent_path,
     validate_path_segment,
     validate_positive_id,
@@ -72,3 +73,35 @@ def test_validate_string_list_accepts_non_empty_strings() -> None:
 def test_validate_string_list_rejects_bad_values(value: object) -> None:
     with pytest.raises(ConfigurationError):
         validate_string_list(value, "names")  # type: ignore[arg-type]
+
+
+def test_validate_file_path_accepts_absolute_path_without_encoding() -> None:
+    assert validate_file_path("/src/main.sc") == "/src/main.sc"
+    assert validate_file_path("/src/my file.sc") == "/src/my file.sc"
+    assert validate_file_path("/демо/файл.sc") == "/демо/файл.sc"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        42,
+        "",
+        "   ",
+        "/",
+        "src/main.sc",
+        "/src/",
+        "//",
+        "/src//main.sc",
+        "/src/../secret",
+        "/./file",
+        "/src/.",
+        "/src\\main.sc",
+        "/src/fi\x00le",
+        "/src/fi\nle",
+        "/src/ ",
+    ],
+)
+def test_validate_file_path_rejects_bad_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_file_path(value)  # type: ignore[arg-type]

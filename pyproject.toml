@@ -14,6 +14,7 @@ keywords = ["jaicp", "just-ai", "chatbot", "mcp"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
+    "Natural Language :: Russian",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
