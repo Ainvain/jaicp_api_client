@@ -22,5 +22,6 @@
 | [`logs.md`](logs.md) | серверные логи: `watch`, long polling, курсор и ограничения |
 | [`test-widget.md`](test-widget.md) | тестовый чат-виджет: тестовая публикация, протокол `messaging-api`, ограничения |
 | [`reports.md`](reports.md) | Reporter API v2: отчёты, фильтры, статистика, метки, эксперименты и автоматизация |
+| [`chat.md`](chat.md) | Chat API: авторизация channel/unified, отправка, события, история, состояние, ошибки |
 
-Новые темы: `auth.md`, `projects.md`, `chat.md`, `mcp.md` — по мере накопления фактов.
+Новые темы: `auth.md`, `projects.md`, `mcp.md` — по мере накопления фактов.

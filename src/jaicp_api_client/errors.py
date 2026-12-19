@@ -398,6 +398,43 @@ class AccountSwitchError(JaicpError):
         self.actual_account_id = actual_account_id
 
 
+class ChatError(JaicpError):
+    """Базовая ошибка Chat API.
+
+    Детали (`status_code`, `error_code`, `error_message`) доступны
+    атрибутами и не попадают в `str`/`repr`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_code = error_code
+        self.error_message = error_message
+
+
+class ChatChannelNotFoundError(ChatError):
+    """Токен канала Chat API не найден или недействителен."""
+
+
+class ChatStateNotFoundError(ChatError):
+    """Состояние чат-приложения для клиента не найдено."""
+
+
+class ChatValidationError(ChatError):
+    """Запрос отклонён валидацией Chat API."""
+
+
+class ChatPlatformError(ChatError):
+    """Иная ошибка Chat API на стороне платформы."""
+
+
 def parse_retry_after(value: str | None) -> float | None:
     """Разобрать `Retry-After`: принимается только неотрицательное число секунд."""
     if value is None:

@@ -48,6 +48,9 @@
 - База знаний `docs/knowledge/reports.md`, раздел README «Отчёты и аналитика» и E2E-сценарии R7; отчёт по автоматизации считается через `TRANSFER_TO_OPERATOR`, разметка `AUTOMATION_STATUS` доступна фильтром.
 - `AccountService` (`WebClient.accounts`): `list()` — список доступных аккаунтов из `check-authorized` с отметкой активного `is_current` и обновлением кэша резолвера; `switch()` — явное переключение через `select-account` с `product`, возвратом нового активного аккаунта и `AccountSwitchError` при несовпадении.
 - Модель `Account` (совместимый алиас `AccountRef`), расширение `AccountResolver` кэшем `AuthorizedSession` с защитой от устаревшего кэша, ошибка `AccountSwitchError`, документация веб-аккаунтов в базе знаний и E2E-сценарий R8.
+- `ChatClient` (`jaicp_api_client.chat`): `send`, `send_async`, `get_events` (long polling), `history`, `get_state`, `save_state`; channel-режим (токен в пути на `chat_base_url`) и unified-режим (`BearerAuth` `MESSAGING_API` + `CHAT-API-TOKEN` на `base_url`).
+- Модели Chat API (`ChatClientInfo`, `ChatResponse`, `ChatResponseData`, `ChatRequest`, `ChatQuestion`, `ChatEvent`, `ChatEventsPage`, `ChatHistoryMessage`, `ChatHistoryPage`, `ChatState`) с безопасными `repr`/`str`, ошибки `ChatError`, `ChatChannelNotFoundError`, `ChatStateNotFoundError`, `ChatValidationError`, `ChatPlatformError`, перевод кодов `chatadapter.*`.
+- База знаний `docs/knowledge/chat.md`, раздел README «Chat API» и E2E-сценарии R9 (channel и unified режимы).
 
 ### Fixed
 

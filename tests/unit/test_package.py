@@ -333,3 +333,35 @@ def test_r8_public_api_is_exported() -> None:
     for name in expected:
         assert hasattr(pkg, name), name
         assert hasattr(pkg.web, name), name
+
+
+def test_r9_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    models = {
+        "ChatClientInfo",
+        "ChatResponse",
+        "ChatResponseData",
+        "ChatRequest",
+        "ChatQuestion",
+        "ChatEvent",
+        "ChatEventsPage",
+        "ChatHistoryMessage",
+        "ChatHistoryPage",
+        "ChatState",
+    }
+    errors = {
+        "ChatError",
+        "ChatChannelNotFoundError",
+        "ChatStateNotFoundError",
+        "ChatValidationError",
+        "ChatPlatformError",
+    }
+    expected = models | errors | {"ChatClient"}
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert models <= set(pkg.models.__all__)
+    assert "parse_chat_state" in pkg.models.__all__
+    assert {"ChatClient"} <= set(pkg.chat.__all__)
+    assert pkg.ChatClient is pkg.chat.ChatClient

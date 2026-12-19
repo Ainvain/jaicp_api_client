@@ -573,6 +573,70 @@ async with (
 - Reporter API проверен на облаке; на on-prem 2026.1/2026.2 набор и форматы
   требуют проверки. Подробные факты — в `docs/knowledge/reports.md`.
 
+## Chat API
+
+`ChatClient` работает с Chat API: синхронная и асинхронная отправка запроса
+клиента, long-polling событий, история переписки, сохранение и загрузка
+состояния чат-приложения.
+
+```python
+from jaicp_api_client import BearerAuth, ChatClient, JaicpConfig
+
+config = JaicpConfig(
+    base_url="https://<api-host>",
+    chat_base_url="https://<chat-host>",  # отдельный хост Chat API
+)
+# Channel-режим: токен канала в пути /chatapi/{token}.
+async with ChatClient(config=config, token=channel_token) as chat:
+    reply = await chat.send("client-1", query="hello")
+    assert reply.data.answer == "hello-ok"
+    await chat.save_state("client-1", {"step": 1})
+    assert (await chat.get_state("client-1")).root == {"step": 1}
+    page = await chat.history("client-1")
+    events = await chat.get_events("client-1", all=True, ts=0)
+
+# Unified-режим: единый токен MESSAGING_API + токен канала в CHAT-API-TOKEN.
+async with ChatClient(
+    config=JaicpConfig(base_url="https://<api-host>"),
+    token=channel_token,
+    auth=BearerAuth(unified_token),
+) as chat:
+    reply = await chat.send("client-1", query="hello")
+```
+
+Особенности:
+
+- `send(client_id, *, query=None, event=None, data=None, client_info=None,
+  timestamp=None, cid=None)` — ровно одно из `query`/`event`; `send_async`
+  возвращает `ChatQuestion` с `questionId`. В облачном unified-режиме
+  платформа отвечает на `.../async` пустым телом, поэтому `send_async`
+  поднимает `ResponseDecodeError`; для асинхронной отправки используйте
+  channel-токен в пути.
+- `get_events(client_id, *, all=True, cid=None, ts=None)` — long polling;
+  `all=False` оставляет только ответы оператора, `ts` — epoch-мс (`0`
+  передаётся), `datetime` (naive считается UTC) или строка
+  `YYYY-MM-DDTHH:MM:SS.mmm`. Long polling ограничен `read_timeout` из
+  `JaicpConfig`.
+- `history(client_id, *, date_from=None, date_to=None, page_size=10, page_num=0)`
+  — `date_from`/`date_to` в epoch-мс; `client_id` в путях кодируется как
+  сегмент.
+- `get_state`/`save_state` работают с произвольным JSON-объектом; состояние и
+  текст ответов/запросов скрыты в `repr`/`str` моделей, но
+  `model_dump()`/`model_dump_json()` их раскрывают — дампы не логируйте.
+- Ошибки `chatadapter.*` переводятся в `ChatChannelNotFoundError`,
+  `ChatStateNotFoundError`, `ChatValidationError`, `ChatPlatformError`;
+  ошибки шлюза без `chatadapter`-кода остаются `AuthenticationError`/`ApiError`.
+- Токен канала в channel-режиме находится в URL, поэтому поднимите логгер
+  `httpx` до `WARNING` (как для NLP Direct). Текст запросов не логируется
+  библиотекой; `ApiError.body` и `ChatError.error_message` могут содержать
+  токен/текст — их не логируйте.
+- В отличие от тестового виджета R6, который не передаёт метаданные `data`,
+  Chat API принимает `data` в теле запроса; для сценариев, зависящих от
+  `data`, используйте Chat API или боевой канал.
+- On-prem 2026.1/2026.2, `humanResponse` без оператора и формат `timestamp`
+  запроса требуют проверки. Упрощённый `GET /chatapi/{token}` и статусы
+  сообщений в клиент не входят.
+
 ## Переменные окружения
 
 Переменные окружения необязательны: библиотека работает и без них — для разовых скриптов задайте `JaicpConfig(base_url=...)` и `BearerAuth(token)` напрямую. Переменные ниже читает только `JaicpConfig.from_env()` и примеры из документации.

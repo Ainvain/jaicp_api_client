@@ -35,6 +35,7 @@
 
 - Запросы к боту: `GET/POST /chatapi/{channelToken}` на хосте ботов (`bot.jaicp.com` в облаке), параметры `clientId`, `query`, `event`. — проверено
 - Публичный `/api/v1/*` и чат-API используют разные хосты; базовый URL чата должен настраиваться отдельно. — проверено
+- Chat API: channel-токен в пути `/chatapi/{token}` на `chat_base_url` либо единый токен `MESSAGING_API` (`Authorization: Bearer`) + заголовок `CHAT-API-TOKEN` на `base_url` по пути `/api/v1/messaging/chatapi/...`; события, история и состояние проверены на облаке 2026-12-19, unified `POST .../async` возвращает пустое тело. Факты — в [`chat.md`](chat.md). — проверено (облако, 2026-12-19); on-prem и `humanResponse` — требует проверки
 - Тестовый чат-виджет («Тестировать бота»): тестовая публикация без боевого канала и диалог через `messaging-api` — факты, форматы и ограничения в [`test-widget.md`](test-widget.md). — проверено (облако, 2026-12-19)
 
 ## Отчёты и аналитика
