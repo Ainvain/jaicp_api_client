@@ -6,6 +6,7 @@ Python-клиент и MCP-сервер для платформы [JAICP](https:
 
 - Публичный API платформы `/api/v1/*`: проекты, каналы, чат, отчёты.
 - API веб-интерфейса (editorbe, restapi): публикация кода, деплой с автотестами, логи. Без него часть операций платформы недоступна.
+- NLP Direct API: интенты, сущности и словари, обучение, экспорт/импорт, разбор фраз, словарь опечаток.
 - MCP-сервер: те же операции как инструменты для AI-агентов.
 
 Клиент рассчитан на облачную JAICP и на on-prem без доступа в интернет: адрес платформы, CA-бандл, прокси и таймауты настраиваются, телеметрии нет.
@@ -153,6 +154,65 @@ async with WebClient(config=config, auth=auth) as client:  # Product: botadmin �
 - Экспортированный архив не шифруется и содержит значения переменных с `is_exported=True` — храните его как секрет.
 - Это нестабильные endpoints: для автоматизации используйте отдельную учётную запись, сессия привязана к последнему использованному аккаунту.
 - Git через публичный API: `PublicClient` + `ProjectCreate(git_repository=GitRepositoryConnection(...), template=ProjectTemplate(...))` (`GitRepositoryConnection` и `ProjectTemplate` импортируются из `jaicp_api_client.models`), предупреждения в `Project.warnings`, привязка канала к ветке — `ChannelCreate/ChannelUpdate(repository_reference=RepositoryReference(type="BRANCH", value="main"))`. OAuth-интеграции GitHub/Bitbucket в клиент не входят.
+
+## NLP Direct API: интенты, сущности, обучение и разбор
+
+Фасад `NlpDirectClient` работает с NLP Direct API проекта по токену в пути запроса. Токен — UUID: его можно получить через веб-сессию (`WebClient.nlp_token`) или задать вручную. Базовый URL берётся из `config.base_url` (`<host>/cailapub/api/caila/p/<token>/...`); для нестандартной маршрутизации используйте `NlpDirectClient.from_transport(transport, token=...)`.
+
+```python
+import logging
+import os
+
+from jaicp_api_client import (
+    EntityRecordInput,
+    IntentCreate,
+    IntentUpdate,
+    JaicpConfig,
+    NamedEntityCreate,
+    NlpDirectClient,
+    PhraseMarkup,
+    WebClient,
+    WebSessionAuth,
+)
+
+# httpx 0.29 пишет полный URL (с токеном) на уровне INFO — поднимите уровень логгера.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+config = JaicpConfig.from_env()
+web_auth = WebSessionAuth(os.environ["JAICP_EMAIL"], os.environ["JAICP_PASSWORD"])
+async with WebClient(config=config, auth=web_auth) as web:
+    # get — идемпотентно читает или выпускает токен; create ротирует, delete отзывает.
+    token = await web.nlp_token.get("demo-project")
+
+async with NlpDirectClient(config=config, token=token) as nlp:
+    entity = await nlp.entities.create(NamedEntityCreate(name="menu", type="dictionary"))
+    await nlp.entities.create_record(
+        entity.id,
+        EntityRecordInput(type="synonyms", rule=["пицца", "пиццы"], value="pizza"),
+    )
+    intent = await nlp.intents.create(
+        IntentCreate(
+            path="/order",
+            phrases=[PhraseMarkup(text="заказать пиццу")],
+            answer="Готовим заказ",
+        )
+    )
+    await nlp.intents.update(intent.id, IntentUpdate(answer="Заказ принят"))
+    await nlp.training.train(incremental=False)
+    await nlp.training.wait_for_training(timeout=60, poll_interval=1.0)
+    result = await nlp.inference.simple_inference("заказать пиццу")
+    assert result.intent is not None and result.intent.path == "/order"
+```
+
+Особенности:
+
+- Сервисы: `intents` (CRUD, поиск, экспорт/импорт файлов), `entities` (сущности, записи словарей, CSV), `training` (`train`, `status`, `wait_for_training`), `inference` (markup, inference GET/POST, inference-multiple, analyze, entities, conform, inflect, detect_language), `speller` (`get`/`upload`), `project` (`export`/`import_data`).
+- `intents.update` и `entities.update` работают по схеме read-merge-write: читают объект, накладывают переданные поля и отправляют полное тело с `id`. Read-only поля ответа (`shared`, `hidden`, `itemsCount`) и неизвестные поля не отправляются. Между чтением и записью возможна гонка «последний пишущий побеждает»; удаление объекта в этот момент даёт `NotFoundError`. `recursive-update` на платформе — полная замена, поэтому непереданные поля клиент сохраняет из прочитанного объекта.
+- `clientId` передаётся туда, где его ждёт платформа: в query у `entities_lookup`, `simple_inference`, списка записей и удаления записей; в теле у POST `inference`, `analyze` (внутри `data`), создания/обновления/замены записей. У `inference_multiple` поля `clientId` нет. Заголовки `Z-timezone`/`Z-refTime` необязательны.
+- Ожидание обучения не встроено в `train()`: используйте `wait_for_training(timeout=..., poll_interval=...)`, которое опрашивает `status()`, возвращает `READY`/`NONE` и поднимает `NlpTrainingError` при `FAILED` или таймауте (`last_error` доступен атрибутом, но не входит в `str(exc)`).
+- Токен хранится в `Secret` и маскируется в `repr`/`str`, собственных логах и URL/исключениях библиотеки (`TransportError`, `ApiError`, `ResponseDecodeError`). `httpx` 0.29 логирует URL запроса на INFO, поэтому поднимите логгер `httpx` до `WARNING` или выше.
+- Разрушительные операции: `project.import_data` заменяет NLU-данные проекта, `speller.upload` заменяет словарь опечаток, `nlp_token.create`/`delete` отзывают действующий токен (ломает параллельные CI), `entities.replace_records([])` очищает словарь, импорт интентов зависит от `strategy`. Предупреждайте пользователя или делайте резервную копию.
+- `NlpTokenService` использует недокументированный веб-endpoint `/cailapub/api/caila/accounts/{accountId}/projects/{shortName}/...`, проверенный на облаке; на on-prem его доступность нужно проверять отдельно. Для нестандартного транспорта используйте `NlpDirectClient.from_transport(transport, token=...)` — внешний транспорт клиент не закрывает.
 
 ## Переменные окружения
 

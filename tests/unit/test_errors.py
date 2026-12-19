@@ -152,3 +152,87 @@ def test_model_decode_error_allows_missing_field_path() -> None:
     exc = ModelDecodeError("Ответ не соответствует модели ChannelList", model="ChannelList")
 
     assert exc.field_path is None
+
+
+def test_mask_url_replaces_secrets_in_path_longest_first_ignoring_empty() -> None:
+    url = "https://jaicp.example/cailapub/api/caila/p/tok%2Fen/nlu/status"
+
+    masked = mask_url(url, secrets=("tok", "", "tok%2Fen"))
+
+    assert masked == "https://jaicp.example/cailapub/api/caila/p/***/nlu/status"
+
+
+def test_mask_url_without_secrets_does_not_touch_path() -> None:
+    url = "https://jaicp.example/cailapub/api/caila/p/tok/nlu"
+
+    assert mask_url(url) == url
+
+
+def test_transport_error_hides_secret_from_path() -> None:
+    exc = TransportError(
+        "Сетевая ошибка",
+        method="GET",
+        url="https://jaicp.example/cailapub/api/caila/p/tok/nlu",
+        secrets=("tok",),
+    )
+
+    assert exc.url == "https://jaicp.example/cailapub/api/caila/p/***/nlu"
+    assert "tok" not in exc.url
+
+
+def test_response_decode_error_hides_secret_from_path() -> None:
+    exc = ResponseDecodeError(
+        "Ответ не является JSON",
+        method="GET",
+        url="https://jaicp.example/cailapub/api/caila/p/tok/nlu",
+        secrets=("tok",),
+    )
+
+    assert exc.url == "https://jaicp.example/cailapub/api/caila/p/***/nlu"
+
+
+def test_api_error_and_rate_limit_error_hide_secret_from_path() -> None:
+    api = ApiError(
+        "HTTP 400",
+        status_code=400,
+        method="GET",
+        url="https://jaicp.example/cailapub/api/caila/p/tok/x",
+        secrets=("tok",),
+    )
+    limited = RateLimitError(
+        "HTTP 429",
+        status_code=429,
+        method="GET",
+        url="https://jaicp.example/cailapub/api/caila/p/tok/x",
+        secrets=("tok",),
+    )
+
+    assert api.url == "https://jaicp.example/cailapub/api/caila/p/***/x"
+    assert limited.url == "https://jaicp.example/cailapub/api/caila/p/***/x"
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (400, ApiError),
+        (401, AuthenticationError),
+        (403, AuthenticationError),
+        (404, NotFoundError),
+        (405, ApiError),
+        (415, ApiError),
+        (429, RateLimitError),
+        (500, ServerError),
+    ],
+)
+def test_api_error_from_response_masks_path_secret_for_all_statuses(
+    status: int, expected: type[ApiError]
+) -> None:
+    request = httpx.Request("GET", "https://jaicp.example/cailapub/api/caila/p/tok/x")
+    response = httpx.Response(status, request=request, content=b"error")
+
+    error = api_error_from_response(response, method="GET", secrets=("tok",))
+
+    assert type(error) is expected
+    assert error.url == "https://jaicp.example/cailapub/api/caila/p/***/x"
+    assert "tok" not in error.url
+    assert "tok" not in str(error)

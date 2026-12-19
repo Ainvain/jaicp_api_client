@@ -15,6 +15,7 @@ from jaicp_api_client.web.models import (
     SecretMetadata,
     UserData,
 )
+from jaicp_api_client.web.nlp_token import NlpTokenService
 from jaicp_api_client.web.secrets import SecretsService
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "AuthorizedSession",
     "EnvVar",
     "EnvVarsService",
+    "NlpTokenService",
     "ProjectBackupService",
     "SecretMetadata",
     "SecretsService",

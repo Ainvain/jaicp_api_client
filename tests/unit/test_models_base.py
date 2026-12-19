@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from jaicp_api_client.errors import ModelDecodeError
-from jaicp_api_client.models.base import ApiModel, parse_into
+from jaicp_api_client.models.base import ApiModel, parse_into, parse_string_list
 
 
 class _Item(ApiModel):
@@ -101,3 +101,17 @@ def test_parse_list_into_reports_item_path_without_value() -> None:
     assert error.field_path == "[1].shortName"
     assert "string_type" in str(error)
     assert "12345" not in str(error)
+
+
+def test_parse_string_list_returns_strings() -> None:
+    assert parse_string_list(["a", "b"]) == ["a", "b"]
+
+
+@pytest.mark.parametrize("bad", [{"a": 1}, "text", None, 42, ["ok", 1]])
+def test_parse_string_list_rejects_bad_without_values(bad: object) -> None:
+    with pytest.raises(ModelDecodeError) as exc_info:
+        parse_string_list(bad)
+
+    assert exc_info.value.model == "list[str]"
+    assert "text" not in str(exc_info.value)
+    assert "42" not in str(exc_info.value)

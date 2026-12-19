@@ -50,6 +50,16 @@ PROJECT_CATEGORIES: tuple[str, ...] = (
 ENVIRONMENTS: tuple[str, ...] = ("JAICP_CLOUD", "EXTERNAL")
 LOCALES: tuple[str, ...] = ("RU", "EN", "CN")
 PROJECT_WARNINGS: tuple[str, ...] = ("GITHUB_WRONG_ACCOUNT_TOKEN",)
+TRAINING_STATUSES: tuple[str, ...] = ("NONE", "TRAINING", "READY", "FAILED")
+NAMED_ENTITY_TYPES: tuple[str, ...] = ("dictionary", "annotation")
+NAMED_ENTITY_RECORD_TYPES: tuple[str, ...] = ("pattern", "synonyms")
+INTENT_IMPORT_STRATEGIES: tuple[str, ...] = (
+    "overwrite",
+    "merge",
+    "unresolved",
+    "cleanwrite",
+    "skipwrite",
+)
 
 
 class ProjectSortField(StrEnum):

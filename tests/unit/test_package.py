@@ -99,3 +99,54 @@ def test_r2_web_api_is_exported() -> None:
         assert hasattr(pkg, name), name
     assert "parse_list_into" not in pkg.__all__
     assert hasattr(pkg, "web")
+
+
+def test_r3_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "NlpDirectClient",
+        "IntentsService",
+        "EntitiesService",
+        "TrainingService",
+        "InferenceService",
+        "SpellerService",
+        "NlpProjectService",
+        "NlpTokenService",
+        "NlpTrainingError",
+        "Intent",
+        "IntentCreate",
+        "IntentUpdate",
+        "IntentSummary",
+        "IntentSearchCriteria",
+        "IntentRecursiveUpdateResult",
+        "EntityRecordInput",
+        "EntityRecord",
+        "EntityRecordsPage",
+        "NamedEntity",
+        "NamedEntityCreate",
+        "NamedEntityUpdate",
+        "TrainingStatus",
+        "InferenceRequest",
+        "InferenceResponse",
+        "InferenceMultipleRequest",
+        "AnalyzeRequest",
+        "AnalyzeResponse",
+        "SpellerEntry",
+        "NluProjectData",
+        "TRAINING_STATUSES",
+        "NAMED_ENTITY_TYPES",
+        "NAMED_ENTITY_RECORD_TYPES",
+        "INTENT_IMPORT_STRATEGIES",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert expected <= set(pkg.nlp.__all__) | {"NlpTokenService"}
+    assert "NlpTokenService" in pkg.web.__all__
+    assert {
+        "TRAINING_STATUSES",
+        "NAMED_ENTITY_TYPES",
+        "NAMED_ENTITY_RECORD_TYPES",
+        "INTENT_IMPORT_STRATEGIES",
+    } <= set(pkg.models.__all__)

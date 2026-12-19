@@ -26,6 +26,10 @@
 - `ProjectBackupService`: экспорт проекта в zip и импорт архива (multipart).
 - `AccountResolver` с кэшированием `accountId`; модели `EnvVar`, `SecretMetadata`; общий модуль `validation.py`; `parse_list_into`; multipart-параметр `files` в транспорте.
 - Тесты Git-полей публичных моделей и E2E-сценарии веб-контура.
+- NLP Direct API: `NlpDirectClient` с сервисами `intents`, `entities`, `training`, `inference`, `speller`, `project`; модели и константы NLP; read-merge-write для интентов и сущностей; размещение `clientId` по спецификации; экспорт/импорт NLU-данных и файлов интентов; словарь опечаток; `NlpTrainingError` и `wait_for_training` с инжектируемыми `sleep`/`monotonic`.
+- `NlpTokenService` в `WebClient` (`nlp_token`): идемпотентное чтение/выпуск, ротация и отзыв токена через веб-сессию; голый UUID в ответе проверяется и возвращается как `Secret`.
+- Маскирование токена в пути: `HttpTransport(sensitive_url_values=...)`, `add_sensitive_url_values`, повторяющиеся query-параметры `params`, `secrets` в `mask_url` и исключениях (`ApiError`, `RateLimitError`, `TransportError`, `ResponseDecodeError`), `validate_intent_path`.
+- База знаний `docs/knowledge/nlp-direct-api.md`, раздел README по NLP Direct API и E2E-сценарии R3.
 
 ### Fixed
 

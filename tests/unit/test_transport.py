@@ -718,3 +718,129 @@ async def test_401_refresh_rebuilds_multipart_request() -> None:
     assert len(seen) == 2
     assert seen[1].headers["content-type"].startswith("multipart/form-data; boundary=")
     assert b"bytes-2" in seen[1].content
+
+
+async def test_repeated_query_params_are_sent_in_order() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json={})
+
+    transport, client = _transport(handler)
+    async with client:
+        await transport.request_json(
+            "GET",
+            "/intents/get-by-paths",
+            params={"paths": ["/a", "/b"], "size": 1},
+        )
+        await transport.request_json(
+            "GET",
+            "/intents/get-by-paths",
+            params=[("paths", "/c"), ("paths", "/d")],
+        )
+
+    assert captured[0].url.params.get_list("paths") == ["/a", "/b"]
+    assert captured[0].url.params["size"] == "1"
+    assert captured[1].url.params.get_list("paths") == ["/c", "/d"]
+
+
+async def test_sensitive_url_values_mask_token_in_logs_and_errors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = "tok%2Fen-123"
+    base = f"https://jaicp.example/cailapub/api/caila/p/{token}"
+    url = f"{base}/nlu"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={})
+
+    client = _ext_client(handler, base_url=base)
+    transport = HttpTransport(
+        base_url=base,
+        config=_config(),
+        client=client,
+        sensitive_url_values=(token, ""),
+    )
+    caplog.set_level(logging.DEBUG, logger="jaicp_api_client.http.transport")
+    async with client:
+        await transport.request("GET", "/nlu")
+
+    combined = "\n".join(record.getMessage() for record in caplog.records)
+    assert token not in combined
+    assert "***" in combined
+    assert url not in combined
+    assert token not in repr(transport)
+
+
+async def test_sensitive_url_values_mask_transport_error_and_decode_error() -> None:
+    token = "tok-secret-1"
+    base = f"https://jaicp.example/cailapub/api/caila/p/{token}"
+
+    def network_error(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom", request=request)
+
+    client = _ext_client(network_error, base_url=base)
+    transport = HttpTransport(
+        base_url=base,
+        config=_config(max_retries=0),
+        client=client,
+        sensitive_url_values=(token,),
+    )
+    async with client:
+        with pytest.raises(TransportError) as info:
+            await transport.request("GET", "/nlu/status")
+
+    assert info.value.url == "https://jaicp.example/cailapub/api/caila/p/***/nlu/status"
+    assert token not in str(info.value)
+
+    client2 = _ext_client(lambda request: httpx.Response(200, content=b"not-json"), base_url=base)
+    transport2 = HttpTransport(
+        base_url=base,
+        config=_config(),
+        client=client2,
+        sensitive_url_values=(token,),
+    )
+    async with client2:
+        with pytest.raises(ResponseDecodeError) as decode_info:
+            await transport2.request_json("GET", "/nlu/status")
+
+    assert decode_info.value.url == "https://jaicp.example/cailapub/api/caila/p/***/nlu/status"
+    assert token not in str(decode_info.value)
+
+
+async def test_sensitive_url_values_mask_api_error_and_added_values() -> None:
+    token = "tok-secret-2"
+    added = "tok-secret-3"
+    base = f"https://jaicp.example/cailapub/api/caila/p/{token}"
+    client = _ext_client(lambda request: httpx.Response(404, content=b"missing"), base_url=base)
+    transport = HttpTransport(
+        base_url=base,
+        config=_config(),
+        client=client,
+        sensitive_url_values=(token,),
+    )
+    transport.add_sensitive_url_values((added, ""))
+    transport.add_sensitive_url_values((token,))
+    async with client:
+        with pytest.raises(NotFoundError) as info:
+            await transport.request("GET", "/nlu/status")
+
+    assert info.value.url == "https://jaicp.example/cailapub/api/caila/p/***/nlu/status"
+    assert token not in info.value.url
+
+
+def test_sensitive_url_values_reject_plain_string_in_constructor() -> None:
+    with pytest.raises(ConfigurationError):
+        HttpTransport(
+            base_url=BASE,
+            config=_config(),
+            sensitive_url_values="tok-secret",  # type: ignore[arg-type]
+        )
+
+
+async def test_add_sensitive_url_values_rejects_plain_string() -> None:
+    transport, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        with pytest.raises(ConfigurationError):
+            transport.add_sensitive_url_values("tok-secret")  # type: ignore[arg-type]

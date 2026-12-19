@@ -9,6 +9,7 @@ from jaicp_api_client.http.transport import HttpTransport
 from jaicp_api_client.web.account import AccountResolver
 from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.envvars import EnvVarsService
+from jaicp_api_client.web.nlp_token import NlpTokenService
 from jaicp_api_client.web.secrets import SecretsService
 
 
@@ -22,6 +23,7 @@ class WebClient:
     envvars: EnvVarsService
     secrets: SecretsService
     backup: ProjectBackupService
+    nlp_token: NlpTokenService
 
     def __init__(
         self,
@@ -93,6 +95,7 @@ class WebClient:
         )
         self.secrets = SecretsService(self._transport, self._account)
         self.backup = ProjectBackupService(self._transport, self._account)
+        self.nlp_token = NlpTokenService(self._transport, self._account)
 
     async def account_id(self) -> int:
         """Вернуть `accountId` текущей сессии (явный или из `check-authorized`)."""

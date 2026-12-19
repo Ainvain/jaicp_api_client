@@ -9,23 +9,29 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 import httpx
+
+if TYPE_CHECKING:
+    from jaicp_api_client.nlp.models import TrainingStatus
 
 # Ограничение длины тела ответа, сохраняемого в исключении.
 MAX_BODY_LENGTH = 4096
 
 
-def mask_url(url: str) -> str:
-    """Замаскировать URL: скрыть userinfo, значения query и fragment.
+def mask_url(url: str, *, secrets: Sequence[str] = ()) -> str:
+    """Замаскировать URL: скрыть userinfo, query, fragment и известные секреты.
 
-    Путь не маскируется: путь может нести идентификатор (например, токен канала),
-    но для служебных URL с query-секретами достаточно скрыть query.
+    Значения `secrets` заменяются на `***` по всему URL (длинные раньше
+    коротких, пустые игнорируются); это нужно для токенов в пути.
+    Без `secrets` поведение прежнее: путь не изменяется.
 
     Args:
         url: Исходный URL.
+        secrets: Значения, которые нельзя раскрывать в URL.
 
     Returns:
         URL без userinfo, со скрытыми значениями query и без fragment.
@@ -38,7 +44,10 @@ def mask_url(url: str) -> str:
         pairs = parse_qsl(parts.query, keep_blank_values=True)
         masked = "&".join(f"{quote(key, safe='')}=***" for key, _ in pairs)
         query = masked
-    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+    result = urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+    for secret in sorted((value for value in secrets if value), key=len, reverse=True):
+        result = result.replace(secret, "***")
+    return result
 
 
 class JaicpError(Exception):
@@ -52,19 +61,19 @@ class ConfigurationError(JaicpError):
 class TransportError(JaicpError):
     """Сетевая ошибка, таймаут или ошибка TLS после всех попыток."""
 
-    def __init__(self, message: str, *, method: str, url: str) -> None:
+    def __init__(self, message: str, *, method: str, url: str, secrets: Sequence[str] = ()) -> None:
         super().__init__(message)
         self.method = method
-        self.url = mask_url(url)
+        self.url = mask_url(url, secrets=secrets)
 
 
 class ResponseDecodeError(JaicpError):
     """Ответ 2xx не является корректным JSON."""
 
-    def __init__(self, message: str, *, method: str, url: str) -> None:
+    def __init__(self, message: str, *, method: str, url: str, secrets: Sequence[str] = ()) -> None:
         super().__init__(message)
         self.method = method
-        self.url = mask_url(url)
+        self.url = mask_url(url, secrets=secrets)
 
 
 class ModelDecodeError(JaicpError):
@@ -92,11 +101,12 @@ class ApiError(JaicpError):
         url: str,
         body: str | None = None,
         headers: Mapping[str, str] | None = None,
+        secrets: Sequence[str] = (),
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.method = method
-        self.url = mask_url(url)
+        self.url = mask_url(url, secrets=secrets)
         # Тело и заголовки доступны только как атрибуты и не входят в текст ошибки.
         self.body = body[:MAX_BODY_LENGTH] if body is not None else None
         self.headers = dict(headers) if headers is not None else {}
@@ -123,6 +133,7 @@ class RateLimitError(ApiError):
         body: str | None = None,
         headers: Mapping[str, str] | None = None,
         retry_after: float | None = None,
+        secrets: Sequence[str] = (),
     ) -> None:
         super().__init__(
             message,
@@ -131,12 +142,33 @@ class RateLimitError(ApiError):
             url=url,
             body=body,
             headers=headers,
+            secrets=secrets,
         )
         self.retry_after = retry_after
 
 
 class ServerError(ApiError):
     """5xx: ошибка на стороне платформы."""
+
+
+class NlpTrainingError(JaicpError):
+    """Обучение NLU завершилось ошибкой или истёк таймаут ожидания.
+
+    `last_error` доступен атрибутом и не включается в текст исключения.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: TrainingStatus | None = None,
+        timed_out: bool = False,
+        last_error: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.timed_out = timed_out
+        self.last_error = last_error
 
 
 def parse_retry_after(value: str | None) -> float | None:
@@ -152,19 +184,22 @@ def parse_retry_after(value: str | None) -> float | None:
     return seconds
 
 
-def api_error_from_response(response: httpx.Response, *, method: str) -> ApiError:
+def api_error_from_response(
+    response: httpx.Response, *, method: str, secrets: Sequence[str] = ()
+) -> ApiError:
     """Построить исключение по HTTP-ответу со статусом не 2xx.
 
     Args:
         response: Ответ httpx.
         method: HTTP-метод запроса (в верхнем регистре).
+        secrets: Значения, которые нужно замаскировать в URL.
 
     Returns:
         Исключение соответствующего типа с замаскированным URL и телом ответа.
     """
     status = response.status_code
     raw_url = str(response.request.url)
-    masked = mask_url(raw_url)
+    masked = mask_url(raw_url, secrets=secrets)
     message = f"HTTP {status} для {method} {masked}"
     body = response.text
     headers = response.headers
@@ -177,6 +212,7 @@ def api_error_from_response(response: httpx.Response, *, method: str) -> ApiErro
             url=raw_url,
             body=body,
             headers=dict(headers),
+            secrets=secrets,
         )
 
     if status in (401, 403):
@@ -192,6 +228,7 @@ def api_error_from_response(response: httpx.Response, *, method: str) -> ApiErro
             body=body,
             headers=dict(headers),
             retry_after=parse_retry_after(headers.get("retry-after")),
+            secrets=secrets,
         )
     if status >= 500:
         return build(ServerError)

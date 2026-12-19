@@ -59,6 +59,13 @@ def parse_into[ModelT: ApiModel](model_cls: type[ModelT], data: Any) -> ModelT:
         ) from None
 
 
+def parse_string_list(data: Any) -> list[str]:
+    """Разобрать JSON-массив строк, не раскрывая значения в ошибке."""
+    if not isinstance(data, list) or any(not isinstance(item, str) for item in data):
+        raise ModelDecodeError("Ответ не соответствует модели list[str]", model="list[str]")
+    return data
+
+
 def parse_list_into[ModelT: ApiModel](item_cls: type[ModelT], data: Any) -> list[ModelT]:
     """Разобрать JSON-массив ответа в список моделей.
 

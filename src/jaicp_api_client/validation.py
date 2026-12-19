@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from urllib.parse import quote
 
 from jaicp_api_client.errors import ConfigurationError
@@ -16,10 +17,62 @@ def validate_positive_id(value: int, field: str) -> None:
         field: имя параметра для сообщения об ошибке.
 
     Raises:
-        ConfigurationError: значение не больше нуля.
+        ConfigurationError: значение не является целым положительным числом.
     """
-    if value <= 0:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ConfigurationError(f"{field}: значение должно быть положительным")
+
+
+def validate_positive_ids(values: int | Sequence[int], field: str) -> list[int]:
+    """Проверить один идентификатор или непустой список положительных идентификаторов.
+
+    Args:
+        values: идентификатор или последовательность идентификаторов.
+        field: имя параметра для сообщения об ошибке.
+
+    Returns:
+        Список идентификаторов.
+
+    Raises:
+        ConfigurationError: неверный тип, пустой список или неположительный id.
+    """
+    if isinstance(values, bool | str | bytes):
+        raise ConfigurationError(f"{field}: ожидается идентификатор или список")
+    if isinstance(values, int):
+        validate_positive_id(values, field)
+        return [values]
+    if not isinstance(values, Sequence):
+        raise ConfigurationError(f"{field}: ожидается идентификатор или список")
+    result = list(values)
+    if not result:
+        raise ConfigurationError(f"{field}: список не может быть пустым")
+    for value in result:
+        validate_positive_id(value, field)
+    return result
+
+
+def validate_string_list(values: Sequence[str], field: str) -> list[str]:
+    """Проверить непустой список непустых строк.
+
+    Args:
+        values: последовательность строк.
+        field: имя параметра для сообщения об ошибке.
+
+    Returns:
+        Список строк в исходном порядке.
+
+    Raises:
+        ConfigurationError: передана строка/bytes, пустой список или пустой элемент.
+    """
+    if isinstance(values, str | bytes) or not isinstance(values, Sequence):
+        raise ConfigurationError(f"{field}: ожидается список строк")
+    result = list(values)
+    if not result:
+        raise ConfigurationError(f"{field}: список не может быть пустым")
+    for value in result:
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigurationError(f"{field}: элементы не могут быть пустыми")
+    return result
 
 
 def validate_path_segment(value: str, field: str) -> str:
@@ -42,6 +95,25 @@ def validate_path_segment(value: str, field: str) -> str:
     if not value.strip() or value in (".", "..") or "/" in value or "\\" in value:
         raise ConfigurationError(f"{field}: недопустимое значение сегмента пути")
     return quote(value, safe="")
+
+
+def validate_intent_path(value: str) -> str:
+    """Проверить путь интента.
+
+    Путь интента в NLP Direct API должен быть непустым и начинаться с `/`.
+
+    Args:
+        value: Проверяемый путь интента.
+
+    Returns:
+        Исходный путь без изменений.
+
+    Raises:
+        ConfigurationError: путь пустой или не начинается с `/`.
+    """
+    if not value or not value.startswith("/"):
+        raise ConfigurationError("path: путь интента должен начинаться с /")
+    return value
 
 
 def reveal_secret_value(value: Secret | str, field: str) -> str:

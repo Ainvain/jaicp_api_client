@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from jaicp_api_client.errors import ConfigurationError
-from jaicp_api_client.validation import validate_path_segment, validate_positive_id
+from jaicp_api_client.validation import (
+    validate_intent_path,
+    validate_path_segment,
+    validate_positive_id,
+    validate_positive_ids,
+    validate_string_list,
+)
 
 
 def test_validate_positive_id_accepts_positive() -> None:
@@ -28,3 +34,41 @@ def test_validate_path_segment_quotes_space() -> None:
 def test_validate_path_segment_rejects_bad_values(value: str) -> None:
     with pytest.raises(ConfigurationError):
         validate_path_segment(value, "short_name")
+
+
+def test_validate_intent_path_accepts_leading_slash() -> None:
+    assert validate_intent_path("/order") == "/order"
+    assert validate_intent_path("/order/pizza") == "/order/pizza"
+
+
+@pytest.mark.parametrize("value", ["", "order", " /order", "   "])
+def test_validate_intent_path_rejects_empty_or_missing_slash(value: str) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_intent_path(value)
+
+
+def test_validate_positive_ids_accepts_single_and_list() -> None:
+    assert validate_positive_ids(1, "intent_id") == [1]
+    assert validate_positive_ids([1, 2], "intent_id") == [1, 2]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [True, False, None, 3.5, "1", b"1", [], [1, 0], [1, -2], [True]],
+)
+def test_validate_positive_ids_rejects_bad_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_positive_ids(value, "intent_id")  # type: ignore[arg-type]
+
+
+def test_validate_string_list_accepts_non_empty_strings() -> None:
+    assert validate_string_list(["menu", " city "], "names") == ["menu", " city "]
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["menu", b"menu", None, 42, [], ["menu", ""], ["menu", "   "], [1]],
+)
+def test_validate_string_list_rejects_bad_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_string_list(value, "names")  # type: ignore[arg-type]

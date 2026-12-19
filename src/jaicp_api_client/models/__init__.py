@@ -1,6 +1,6 @@
 """Модели публичных API JAICP."""
 
-from jaicp_api_client.models.base import ApiModel, parse_into, parse_list_into
+from jaicp_api_client.models.base import ApiModel, parse_into, parse_list_into, parse_string_list
 from jaicp_api_client.models.channel import (
     Avatar,
     BotChannelCustomData,
@@ -32,11 +32,15 @@ from jaicp_api_client.models.enums import (
     CALLS_BOT_CHANNEL_TYPES,
     CLASSIFICATION_ALGORITHMS,
     ENVIRONMENTS,
+    INTENT_IMPORT_STRATEGIES,
     KNOWN_CHANNEL_TYPES,
     LOCALES,
+    NAMED_ENTITY_RECORD_TYPES,
+    NAMED_ENTITY_TYPES,
     PROJECT_CATEGORIES,
     PROJECT_WARNINGS,
     REPOSITORY_AUTH_TYPES,
+    TRAINING_STATUSES,
     ProjectSortField,
 )
 from jaicp_api_client.models.pagination import Pagination
@@ -110,11 +114,15 @@ __all__ = [
     "CALLS_BOT_CHANNEL_TYPES",
     "CLASSIFICATION_ALGORITHMS",
     "ENVIRONMENTS",
+    "INTENT_IMPORT_STRATEGIES",
     "KNOWN_CHANNEL_TYPES",
     "LOCALES",
+    "NAMED_ENTITY_RECORD_TYPES",
+    "NAMED_ENTITY_TYPES",
     "PROJECT_CATEGORIES",
     "PROJECT_WARNINGS",
     "REPOSITORY_AUTH_TYPES",
+    "TRAINING_STATUSES",
     "AimyvoiceTTSConfig",
     "ApiModel",
     "AsmAsrConfig",
@@ -204,4 +212,5 @@ __all__ = [
     "ZitechTTSConfig",
     "parse_into",
     "parse_list_into",
+    "parse_string_list",
 ]

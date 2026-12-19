@@ -147,3 +147,35 @@ async def test_secrets_and_backup_available_through_facade() -> None:
     assert json.loads(seen[0].content) == {
         "secretValue": "secret-value"  # pragma: allowlist secret
     }  # pragma: allowlist secret
+
+
+async def test_nlp_token_bound_with_same_transport_and_account() -> None:
+    from jaicp_api_client.web import NlpTokenService
+
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        assert isinstance(client.nlp_token, NlpTokenService)
+        assert client.nlp_token._transport is client._transport  # type: ignore[attr-defined]
+        assert client.nlp_token._account is client._account  # type: ignore[attr-defined]
+
+    seen: list[httpx.Request] = []
+    token = "12345678-1234-1234-1234-123456789abc"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200, content=token.encode(), headers={"content-type": "application/json"}
+        )
+
+    external = HttpTransport(
+        base_url=BASE,
+        config=JaicpConfig(base_url=BASE),
+        client=httpx.AsyncClient(base_url=BASE, transport=httpx.MockTransport(handler)),
+        default_headers={"Product": "botadmin"},
+    )
+    client2 = WebClient.from_transport(external, account_id=77)
+    got = await client2.nlp_token.get("demo")
+    assert got.reveal() == token
+    assert seen[0].url.path == "/cailapub/api/caila/accounts/77/projects/demo/getAccessKey"
+    assert seen[0].headers["Product"] == "botadmin"
+    assert client2.nlp_token._transport is client2._transport  # type: ignore[attr-defined]
+    assert client2.nlp_token._account is client2._account  # type: ignore[attr-defined]

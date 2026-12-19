@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import ssl
-from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, Literal
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, Literal, cast
 
 import httpx
 
@@ -23,6 +23,13 @@ from jaicp_api_client.version import __version__
 
 logger = logging.getLogger(__name__)
 
+type QueryParamValue = str | bool | int
+type QueryParams = (
+    Mapping[str, QueryParamValue | Sequence[QueryParamValue]]
+    | list[tuple[str, QueryParamValue]]
+    | tuple[tuple[str, QueryParamValue], ...]
+)
+
 Contour = Literal["public", "web", "chat"]
 
 _HEADERS_BY_DEFAULT = {
@@ -33,6 +40,13 @@ _HEADERS_BY_DEFAULT = {
 # Ретраи допускаются только для идемпотентных методов по HTTP-семантике.
 _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 _RETRY_STATUSES = frozenset({502, 503, 504})
+
+
+def _sensitive_url_values(values: Sequence[str]) -> tuple[str, ...]:
+    """Нормализовать чувствительные значения, отклонив одиночную строку."""
+    if isinstance(values, str | bytes):
+        raise ConfigurationError("sensitive_url_values: ожидается последовательность строк")
+    return tuple(dict.fromkeys(value for value in values if value))
 
 
 class HttpTransport:
@@ -51,6 +65,7 @@ class HttpTransport:
         default_headers: Mapping[str, str] | None = None,
         client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        sensitive_url_values: Sequence[str] = (),
     ) -> None:
         """Создать транспорт контура.
 
@@ -61,6 +76,8 @@ class HttpTransport:
             default_headers: Заголовки по умолчанию поверх `User-Agent` и `Accept`.
             client: Внешний HTTP-клиент; его настройки не переопределяются и он не закрывается.
             sleep: Функция задержки перед повтором, инжектируется в тестах.
+            sensitive_url_values: Значения (например, токен в пути), которые
+                маскируются в логах и исключениях.
 
         Raises:
             ConfigurationError: невалидный URL, параметры или настройки TLS/клиента.
@@ -73,6 +90,7 @@ class HttpTransport:
         if default_headers is not None:
             self._default_headers.update(default_headers)
         self._sleep = sleep
+        self._sensitive_url_values: tuple[str, ...] = _sensitive_url_values(sensitive_url_values)
         self._owns_client = client is None
         if client is not None and not str(client.base_url):
             raise ConfigurationError("У внешнего HTTP-клиента не задан base_url")
@@ -88,6 +106,7 @@ class HttpTransport:
         default_headers: Mapping[str, str] | None = None,
         client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        sensitive_url_values: Sequence[str] = (),
     ) -> HttpTransport:
         """Собрать транспорт для контура из конфигурации.
 
@@ -99,6 +118,7 @@ class HttpTransport:
             default_headers: Дополнительные заголовки по умолчанию.
             client: Внешний HTTP-клиент (не закрывается транспортом).
             sleep: Функция задержки перед повтором (инжектируется в тестах).
+            sensitive_url_values: Значения, маскируемые в URL логов и ошибок.
 
         Returns:
             Настроенный транспорт.
@@ -123,6 +143,7 @@ class HttpTransport:
             default_headers=default_headers,
             client=client,
             sleep=sleep,
+            sensitive_url_values=sensitive_url_values,
         )
 
     async def request(
@@ -130,7 +151,7 @@ class HttpTransport:
         method: str,
         path: str,
         *,
-        params: Mapping[str, str | int | bool] | None = None,
+        params: QueryParams | None = None,
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
         files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
@@ -179,11 +200,12 @@ class HttpTransport:
                     await self._sleep(self._config.retry_backoff * (2**attempt))
                     attempt += 1
                     continue
-                logger.debug("HTTP %s %s -> сетевая ошибка", method, mask_url(url))
+                logger.debug("HTTP %s %s -> сетевая ошибка", method, self._mask_url(url))
                 raise TransportError(
-                    f"Сетевая ошибка: {method} {mask_url(url)}",
+                    f"Сетевая ошибка: {method} {self._mask_url(url)}",
                     method=method,
                     url=url,
+                    secrets=self._sensitive_url_values,
                 ) from exc
             if response.status_code == 401 and self._auth is not None and not auth_refreshed:
                 auth_refreshed = True
@@ -197,17 +219,19 @@ class HttpTransport:
                 await self._sleep(self._config.retry_backoff * (2**attempt))
                 attempt += 1
                 continue
-            logger.debug("HTTP %s %s -> %s", method, mask_url(url), response.status_code)
+            logger.debug("HTTP %s %s -> %s", method, self._mask_url(url), response.status_code)
             if response.is_success:
                 return response
-            raise api_error_from_response(response, method=method)
+            raise api_error_from_response(
+                response, method=method, secrets=self._sensitive_url_values
+            )
 
     async def request_json(
         self,
         method: str,
         path: str,
         *,
-        params: Mapping[str, str | int | bool] | None = None,
+        params: QueryParams | None = None,
         json: Any = None,  # Any: произвольная JSON-структура на границе внешнего API
         files: Mapping[str, tuple[str, bytes, str]] | None = None,
         headers: Mapping[str, str] | None = None,
@@ -252,10 +276,25 @@ class HttpTransport:
         except ValueError as exc:
             url = self._base_url + path
             raise ResponseDecodeError(
-                f"Ответ не является JSON: {method.upper()} {mask_url(url)}",
+                f"Ответ не является JSON: {method.upper()} {self._mask_url(url)}",
                 method=method.upper(),
                 url=url,
+                secrets=self._sensitive_url_values,
             ) from exc
+
+    def add_sensitive_url_values(self, values: Sequence[str]) -> None:
+        """Добавить значения, маскируемые в URL логов и исключений.
+
+        Пустые значения игнорируются, повторы не сохраняются.
+
+        Args:
+            values: Значения, которые нельзя раскрывать (например, токен в пути).
+        """
+        combined = dict.fromkeys((*self._sensitive_url_values, *_sensitive_url_values(values)))
+        self._sensitive_url_values = tuple(combined)
+
+    def _mask_url(self, url: str) -> str:
+        return mask_url(url, secrets=self._sensitive_url_values)
 
     async def aclose(self) -> None:
         """Закрыть собственный HTTP-клиент (внешний клиент не закрывается)."""
@@ -307,7 +346,7 @@ class HttpTransport:
         method: str,
         url: str,
         *,
-        params: Mapping[str, str | int | bool] | None,
+        params: QueryParams | None,
         json: Any,
         files: Mapping[str, tuple[str, bytes, str]] | None,
         headers: Mapping[str, str] | None,
@@ -324,16 +363,16 @@ class HttpTransport:
             request = self._client.build_request(
                 method,
                 url,
-                params=params,
+                params=cast(Any, params),
                 json=json,
                 files=files,
                 headers=merged_headers,
                 timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
             )
         except httpx.InvalidURL as exc:
-            raise ConfigurationError(f"Некорректный URL запроса: {mask_url(url)}") from exc
+            raise ConfigurationError(f"Некорректный URL запроса: {self._mask_url(url)}") from exc
         if self._auth is not None:
             self._auth.apply(request)
-        logger.debug("HTTP %s %s", method, mask_url(str(request.url)))
+        logger.debug("HTTP %s %s", method, self._mask_url(str(request.url)))
         response = await self._client.send(request)
         return response, generation
