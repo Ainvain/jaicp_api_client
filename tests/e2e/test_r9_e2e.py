@@ -119,17 +119,27 @@ def _expect(condition: bool, message: str) -> None:
         pytest.fail(message)
 
 
+_SUSPENDED_ANSWER = "Извините, работа временно приостановлена"
+
+
+def _skip_if_tariff_suspended(reply: ChatResponse) -> None:
+    """Пропустить E2E, если платформа вернула заглушку исчерпания лимита."""
+    if reply.data.answer == _SUSPENDED_ANSWER and reply.data.nlp_class is None:
+        pytest.skip("Лимит уникальных пользователей тарифа исчерпан")
+
+
 async def _wait_bot_response(chat: ChatClient, client_id: str, *, timeout: float = 20.0) -> None:
     """Дождаться события botResponse с ответом тестового бота."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while True:
         page = await chat.get_events(client_id, all=True, ts=0)
-        if any(
-            isinstance(event.event, ChatResponse) and event.event.data.answer == "hello-ok"
-            for event in page.events
-        ):
-            return
+        for event in page.events:
+            if not isinstance(event.event, ChatResponse):
+                continue
+            _skip_if_tariff_suspended(event.event)
+            if event.event.data.answer == "hello-ok":
+                return
         if loop.time() >= deadline:
             pytest.fail("Не дождались события с ответом бота в Chat API")
         await asyncio.sleep(0.5)
@@ -174,22 +184,25 @@ async def test_chat_api_channel_and_unified_e2e() -> None:
         )
         assert result.status == "ok"
 
-        suffix = uuid.uuid4().hex[:8]
-        sync_client = f"e2e-r9-sync-{suffix}"
-        async_client = f"e2e-r9-async-{suffix}"
-        unified_client = f"e2e-r9-unified-{suffix}"
+        # Фиксированные clientId не увеличивают лимит уникальных пользователей
+        # тарифа при повторных запусках E2E.
+        sync_client = "e2e-r9-sync"
+        async_client = "e2e-r9-async"
+        unified_client = "e2e-r9-unified"
+        state_client = f"e2e-r9-state-{uuid.uuid4().hex[:8]}"
 
         async with ChatClient(config=config, token=token) as chat:
             reply = await chat.send(sync_client, query="hello")
+            _skip_if_tariff_suspended(reply)
             assert reply.data.answer == "hello-ok"
             _expect(reply.client_id == sync_client, "Ответ Chat API пришёл для другого клиента")
 
             with pytest.raises(ChatStateNotFoundError):
-                await chat.get_state(sync_client)
+                await chat.get_state(state_client)
 
             state = {"step": 1, "nested": {"ok": True}}
-            await chat.save_state(sync_client, state)
-            assert (await chat.get_state(sync_client)).root == state
+            await chat.save_state(state_client, state)
+            assert (await chat.get_state(state_client)).root == state
 
             page = await chat.history(sync_client, page_size=10, page_num=0)
             _expect(
@@ -216,6 +229,7 @@ async def test_chat_api_channel_and_unified_e2e() -> None:
                 if exc.status_code == 403 and "Forbidden" in (exc.body or ""):
                     pytest.skip("Единый токен не имеет доступа MESSAGING_API")
                 raise
+            _skip_if_tariff_suspended(unified_reply)
             assert unified_reply.data.answer == "hello-ok"
             unified_history = await unified.history(unified_client, page_size=10, page_num=0)
             _expect(
@@ -226,9 +240,10 @@ async def test_chat_api_channel_and_unified_e2e() -> None:
                 ),
                 "В unified-режиме история не содержит ответа бота",
             )
+            unified_state_client = f"e2e-r9-ustate-{uuid.uuid4().hex[:8]}"
             unified_state = {"unified": True, "step": 2}
-            await unified.save_state(unified_client, unified_state)
-            assert (await unified.get_state(unified_client)).root == unified_state
+            await unified.save_state(unified_state_client, unified_state)
+            assert (await unified.get_state(unified_state_client)).root == unified_state
 
 
 async def test_no_e2e_r9_projects_left_e2e() -> None:
