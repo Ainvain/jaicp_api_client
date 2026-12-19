@@ -38,6 +38,10 @@
 - `ServerLogsService` (`WebClient.logs`): `watch` запускает поток серверных логов проекта, `iter_logs` — асинхронный итератор с серверным курсором и продолжением по сохранённому `log_stream_url`, штатным завершением по `idle_timeout` и отменой активного запроса на стороне клиента (`aclose`, `async with`).
 - Модели `ServerLogStream` и `ServerLogEntry` со скрытыми в `repr`/`str` путём потока и сообщениями; `validate_log_stream_path` для проверки относительного пути потока `/restapi/serverLogs/v2/...`.
 - База знаний `docs/knowledge/logs.md`, раздел README «Логи» и E2E-сценарии R5.
+- `TestWidgetService` (`WebClient.test_widget`): `publish` для тестовой публикации проекта в чат-виджете без создания публичного канала, режимы `skip_tests`/`force_deploy` и типизированные ошибки `DeploySyntaxError`/`DeployTestsFailedError` по маркерам R4.
+- `TestWidgetChat` и `open_chat`: сессия диалога через `messaging-api` (`start`, `send`, `receive`, `ask`), пропуск служебных конвертов, общий дедлайн и `TestWidgetTimeoutError`; изолированный транспорт хоста виджета без cookie веб-сессии.
+- Модели `TestWidget` и `TestWidgetMessage` со скрытыми в `repr`/`str` `script_url` и содержимым сообщений; `validate_test_widget_script_url`; `HttpTransport.derive` с маскированием токена в URL.
+- База знаний `docs/knowledge/test-widget.md` и раздел README «Тестовый чат-виджет».
 
 ### Fixed
 

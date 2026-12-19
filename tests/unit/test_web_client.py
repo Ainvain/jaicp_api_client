@@ -241,3 +241,55 @@ def test_web_exports_server_logs_api_without_batch() -> None:
         assert name in web.__all__, name
         assert getattr(web, name) is obj
     assert "ServerLogBatch" not in web.__all__
+
+
+async def test_test_widget_bound_in_init_with_same_transport_and_account() -> None:
+    from jaicp_api_client.web import TestWidgetService
+
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        assert isinstance(client.test_widget, TestWidgetService)
+        assert client.test_widget._transport is client._transport  # type: ignore[attr-defined]
+        assert client.test_widget._account is client._account  # type: ignore[attr-defined]
+
+
+async def test_test_widget_bound_in_from_transport_with_same_transport_and_account() -> None:
+    from jaicp_api_client.web import TestWidget, TestWidgetService
+
+    script_url = "https://widget.example/chatwidget/acct:tok/justwidget.js"
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, content=f'<script src="{script_url}" async></script>')
+
+    transport = _transport(handler)
+    client = WebClient.from_transport(transport, account_id=1001)
+
+    assert isinstance(client.test_widget, TestWidgetService)
+    assert client.test_widget._transport is client._transport  # type: ignore[attr-defined]
+    assert client.test_widget._account is client._account  # type: ignore[attr-defined]
+
+    widget = await client.test_widget.publish("demo-project")
+
+    assert isinstance(widget, TestWidget)
+    assert widget.script_url == script_url
+    assert [request.url.path for request in seen] == [
+        "/restapi/botconfig/testwidget/demo-project/publish"
+    ]
+
+
+def test_web_exports_test_widget_api() -> None:
+    import jaicp_api_client.web as web
+    from jaicp_api_client.web import models
+    from jaicp_api_client.web.test_widget import TestWidgetChat, TestWidgetService
+
+    expected = {
+        "TestWidget": models.TestWidget,
+        "TestWidgetChat": TestWidgetChat,
+        "TestWidgetMessage": models.TestWidgetMessage,
+        "TestWidgetService": TestWidgetService,
+    }
+    for name, obj in expected.items():
+        assert name in web.__all__, name
+        assert getattr(web, name) is obj
+    assert "TestWidgetTimeoutError" not in web.__all__

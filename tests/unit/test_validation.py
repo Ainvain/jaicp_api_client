@@ -13,6 +13,7 @@ from jaicp_api_client.validation import (
     validate_positive_id,
     validate_positive_ids,
     validate_string_list,
+    validate_test_widget_script_url,
 )
 
 
@@ -165,3 +166,54 @@ def test_validate_log_stream_path_rejects_invalid_values(value: object) -> None:
 def test_validate_log_stream_path_rejects_c1_control_characters(value: str) -> None:
     with pytest.raises(ConfigurationError):
         validate_log_stream_path(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://widget.example/chatwidget/acct:tok/justwidget.js",
+        "http://widget.example/prefix/chatwidget/token/justwidget.js",
+    ],
+)
+def test_validate_test_widget_script_url_returns_valid_url_as_is(value: str) -> None:
+    assert validate_test_widget_script_url(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        42,
+        "",
+        "   ",
+        "https://widget.example/chatwidget/acct:tok/justwidget.js ",
+        "https://widget.example/chatwidget/acct:tok/justwidget.js\n",
+        "https://widget.example/chatwidget/acct:tok/justwidget.js\x00",
+        "/chatwidget/acct:tok/justwidget.js",
+        "chatwidget/acct:tok/justwidget.js",
+        "https:///chatwidget/acct:tok/justwidget.js",
+        "https://:443/chatwidget/acct:tok/justwidget.js",
+        "https://widget.example:bad/chatwidget/acct:tok/justwidget.js",
+        "https://widget.example:99999/chatwidget/acct:tok/justwidget.js",
+        "https://[::1/chatwidget/acct:tok/justwidget.js",
+        "ftp://widget.example/chatwidget/acct:tok/justwidget.js",
+        "https://u:p@w.example/chatwidget/acct:tok/justwidget.js",  # pragma: allowlist secret
+        "https://widget.example/chatwidget/acct:tok/justwidget.js?x=1",
+        "https://widget.example/chatwidget/acct:tok/justwidget.js#x",
+        "https://widget.example/chatwidget/acct\\tok/justwidget.js",
+        "https://widget.example/chatwidget/acct%3Atok/justwidget.js",
+        "https://widget.example/acct:tok/justwidget.js",
+        "https://widget.example/chatwidget/acct:tok/other.js",
+        "https://widget.example/chatwidget//justwidget.js",
+        "https://widget.example/chatwidget/./justwidget.js",
+        "https://widget.example/chatwidget/../justwidget.js",
+        "https://widget.example//chatwidget/acct:tok/justwidget.js",
+        "https://widget.example/prefix//chatwidget/acct:tok/justwidget.js",
+        "https://widget.example/prefix/../chatwidget/acct:tok/justwidget.js",
+        "https://widget.example/chatwidget/acct/tok/justwidget.js",
+        "https://widget.example/chatwidget/acct:tok/justwidget.js/",
+    ],
+)
+def test_validate_test_widget_script_url_rejects_invalid_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_test_widget_script_url(value)  # type: ignore[arg-type]

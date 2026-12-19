@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Sequence
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.secrets import Secret
@@ -162,6 +162,63 @@ def validate_log_stream_path(value: str) -> str:
     account_id, stream_id = segment.split(":", 1)
     if not account_id or not stream_id or account_id in (".", "..") or stream_id in (".", ".."):
         raise ConfigurationError("log_stream_url: недопустимый сегмент пути потока логов")
+    return value
+
+
+def validate_test_widget_script_url(value: str) -> str:
+    """Проверить URL скрипта тестового виджета.
+
+    URL должен быть абсолютным `http`/`https` без userinfo, query, fragment,
+    пробелов, управляющих символов, обратного слэша и `%`. Путь начинается с
+    `/` и заканчивается на `/chatwidget/{token}/justwidget.js`; токен непустой
+    и не равен `.`/`..`, а в префиксе нет пустых сегментов и `.`/`..`.
+
+    Args:
+        value: URL скрипта виджета.
+
+    Returns:
+        Исходный URL без изменений.
+
+    Raises:
+        ConfigurationError: URL пустой или содержит недопустимые части.
+    """
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or any(char.isspace() or unicodedata.category(char) == "Cc" for char in value)
+        or any(char in value for char in "\\%?#")
+    ):
+        raise ConfigurationError("test_widget_script_url: недопустимый URL скрипта виджета")
+    try:
+        parts = urlsplit(value)
+        hostname = parts.hostname
+        port = parts.port
+    except ValueError as exc:
+        raise ConfigurationError(
+            "test_widget_script_url: недопустимый URL скрипта виджета"
+        ) from exc
+    if (
+        parts.scheme not in {"http", "https"}
+        or not parts.netloc
+        or not hostname
+        or (port is not None and not 0 <= port <= 65535)
+        or "@" in parts.netloc
+        or parts.query
+        or parts.fragment
+        or not parts.path.startswith("/")
+    ):
+        raise ConfigurationError("test_widget_script_url: недопустимый URL скрипта виджета")
+
+    segments = parts.path.split("/")[1:]
+    if (
+        len(segments) < 3
+        or segments[-1] != "justwidget.js"
+        or segments[-3] != "chatwidget"
+        or segments[-2] in ("", ".", "..")
+    ):
+        raise ConfigurationError("test_widget_script_url: недопустимый путь скрипта виджета")
+    if any(segment in ("", ".", "..") for segment in segments[:-3]):
+        raise ConfigurationError("test_widget_script_url: недопустимый путь скрипта виджета")
     return value
 
 

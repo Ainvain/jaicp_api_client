@@ -20,10 +20,13 @@ from jaicp_api_client.web.models import (
     SecretMetadata,
     ServerLogEntry,
     ServerLogStream,
+    TestWidget,
+    TestWidgetMessage,
     UserData,
 )
 from jaicp_api_client.web.nlp_token import NlpTokenService
 from jaicp_api_client.web.secrets import SecretsService
+from jaicp_api_client.web.test_widget import TestWidgetChat, TestWidgetService
 
 __all__ = [
     "AccountRef",
@@ -43,6 +46,10 @@ __all__ = [
     "ServerLogIterator",
     "ServerLogStream",
     "ServerLogsService",
+    "TestWidget",
+    "TestWidgetChat",
+    "TestWidgetMessage",
+    "TestWidgetService",
     "UserData",
     "WebClient",
 ]

@@ -20,5 +20,6 @@
 | [`nlp-direct-api.md`](nlp-direct-api.md) | NLP Direct API: токен, интенты, сущности, обучение, разбор, speller, экспорт |
 | [`deploy.md`](deploy.md) | публикация в канал, Async API, шаблон проекта и загрузка кода (content) |
 | [`logs.md`](logs.md) | серверные логи: `watch`, long polling, курсор и ограничения |
+| [`test-widget.md`](test-widget.md) | тестовый чат-виджет: тестовая публикация, протокол `messaging-api`, ограничения |
 
 Новые темы: `auth.md`, `projects.md`, `chat.md`, `mcp.md` — по мере накопления фактов.

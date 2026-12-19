@@ -19,6 +19,7 @@ from jaicp_api_client.errors import (
     RateLimitError,
     ResponseDecodeError,
     ServerError,
+    TestWidgetTimeoutError,
     TransportError,
     mask_url,
 )
@@ -126,6 +127,10 @@ from jaicp_api_client.web import (
     ServerLogIterator,
     ServerLogsService,
     ServerLogStream,
+    TestWidget,
+    TestWidgetChat,
+    TestWidgetMessage,
+    TestWidgetService,
     WebClient,
 )
 
@@ -243,6 +248,11 @@ __all__ = [
     "ServerLogsService",
     "SpellerEntry",
     "SpellerService",
+    "TestWidget",
+    "TestWidgetChat",
+    "TestWidgetMessage",
+    "TestWidgetService",
+    "TestWidgetTimeoutError",
     "TrainingService",
     "TrainingStatus",
     "TransportError",

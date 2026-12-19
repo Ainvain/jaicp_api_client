@@ -280,6 +280,14 @@ class DeployTimeoutError(DeployError):
         self.timeout = timeout
 
 
+class TestWidgetTimeoutError(JaicpError):
+    """Истёк таймаут ожидания ответа тестового виджета."""
+
+    def __init__(self, message: str, *, timeout: float) -> None:
+        super().__init__(message)
+        self.timeout = timeout
+
+
 def parse_retry_after(value: str | None) -> float | None:
     """Разобрать `Retry-After`: принимается только неотрицательное число секунд."""
     if value is None:

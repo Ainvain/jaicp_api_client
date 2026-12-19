@@ -147,6 +147,48 @@ class HttpTransport:
             sensitive_url_values=sensitive_url_values,
         )
 
+    def derive(
+        self,
+        *,
+        base_url: str,
+        auth: Auth | None = None,
+        default_headers: Mapping[str, str] | None = None,
+        sensitive_url_values: Sequence[str] = (),
+        client: httpx.AsyncClient | None = None,
+    ) -> HttpTransport:
+        """Создать изолированный транспорт для другого хоста.
+
+        Новый транспорт использует ту же конфигурацию и функцию задержки, но
+        собственную авторизацию (по умолчанию без неё), заголовки по умолчанию
+        (без заголовков родителя) и отдельный HTTP-клиент с пустым cookie jar.
+        Чувствительные значения родителя наследуются и дополняются переданными.
+
+        Args:
+            base_url: Базовый URL нового контура.
+            auth: Объект авторизации; `None` — запросы без авторизации.
+            default_headers: Заголовки по умолчанию поверх базовых `User-Agent`
+                и `Accept`; заголовки родителя не наследуются.
+            sensitive_url_values: Дополнительные значения для маскировки в URL.
+            client: Внешний HTTP-клиент (не закрывается); `None` — создать
+                собственный изолированный клиент.
+
+        Returns:
+            Новый транспорт с изолированным состоянием.
+
+        Raises:
+            ConfigurationError: невалидный URL или параметры.
+        """
+        combined = (*self._sensitive_url_values, *_sensitive_url_values(sensitive_url_values))
+        return HttpTransport(
+            base_url=base_url,
+            config=self._config,
+            auth=auth,
+            default_headers=default_headers,
+            client=client,
+            sleep=self._sleep,
+            sensitive_url_values=combined,
+        )
+
     async def request(
         self,
         method: str,

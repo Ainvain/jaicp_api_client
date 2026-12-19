@@ -213,3 +213,25 @@ def test_r5_public_api_is_exported() -> None:
     assert expected <= set(pkg.web.__all__)
     assert "ServerLogBatch" not in pkg.__all__
     assert "ServerLogBatch" not in pkg.web.__all__
+
+
+def test_r6_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "TestWidgetService",
+        "TestWidgetChat",
+        "TestWidget",
+        "TestWidgetMessage",
+        "TestWidgetTimeoutError",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    web_expected = {
+        "TestWidgetService",
+        "TestWidgetChat",
+        "TestWidget",
+        "TestWidgetMessage",
+    }
+    assert web_expected <= set(pkg.web.__all__)

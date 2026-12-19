@@ -887,3 +887,182 @@ async def test_timeout_with_read_rejects_bad_values(bad: object) -> None:
     async with client:
         with pytest.raises(ConfigurationError):
             transport.timeout_with_read(bad)  # type: ignore[arg-type]
+
+
+# --- Производный транспорт для виджета ---
+
+
+async def test_derive_uses_new_host_and_drops_parent_auth_headers_and_cookies() -> None:
+    parent_seen: list[httpx.Request] = []
+    derived_seen: list[httpx.Request] = []
+
+    def parent_handler(request: httpx.Request) -> httpx.Response:
+        parent_seen.append(request)
+        return httpx.Response(200)
+
+    def derived_handler(request: httpx.Request) -> httpx.Response:
+        derived_seen.append(request)
+        return httpx.Response(200)
+
+    parent_client = _ext_client(parent_handler, base_url=BASE)
+    parent_client.cookies.set("session", "secret")
+    parent = HttpTransport(
+        base_url=BASE,
+        config=_config(),
+        auth=BearerAuth(TOKEN),
+        default_headers={"Product": "botadmin"},
+        client=parent_client,
+    )
+    widget_client = _ext_client(derived_handler, base_url="https://widget.example")
+    try:
+        derived = parent.derive(base_url="https://widget.example", client=widget_client)
+        await derived.request("GET", "/api/v1/widget")
+    finally:
+        await parent_client.aclose()
+        await widget_client.aclose()
+
+    assert str(derived_seen[0].url) == "https://widget.example/api/v1/widget"
+    assert "authorization" not in derived_seen[0].headers
+    assert "cookie" not in derived_seen[0].headers
+    assert "product" not in derived_seen[0].headers
+    assert derived_seen[0].headers["accept"] == "application/json"
+    assert derived_seen[0].headers["user-agent"].startswith("jaicp-api-client/")
+    assert parent_seen == []
+
+
+async def test_derive_creates_isolated_client_when_none_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent_seen: list[httpx.Request] = []
+    derived_seen: list[httpx.Request] = []
+    created_clients: list[httpx.AsyncClient] = []
+    real_client = httpx.AsyncClient
+
+    def parent_handler(request: httpx.Request) -> httpx.Response:
+        parent_seen.append(request)
+        return httpx.Response(200)
+
+    def derived_handler(request: httpx.Request) -> httpx.Response:
+        derived_seen.append(request)
+        return httpx.Response(200, headers={"set-cookie": "widget=1; Path=/"})
+
+    def fake_create_client(_transport: HttpTransport) -> httpx.AsyncClient:
+        client = real_client(
+            transport=httpx.MockTransport(derived_handler),
+            base_url=BASE,
+        )
+        created_clients.append(client)
+        return client
+
+    monkeypatch.setattr(HttpTransport, "_create_client", fake_create_client)
+    parent_client = _ext_client(parent_handler, base_url=BASE)
+    parent_client.cookies.set("session", "secret")
+    parent = HttpTransport(
+        base_url=BASE,
+        config=_config(),
+        default_headers={"Product": "botadmin"},
+        client=parent_client,
+    )
+    try:
+        derived = parent.derive(base_url=BASE)
+        await derived.request("GET", "/widget")
+
+        assert str(derived_seen[0].url) == f"{BASE}/widget"
+        assert "cookie" not in derived_seen[0].headers
+        assert "product" not in derived_seen[0].headers
+        assert created_clients[0].cookies.get("widget") == "1"
+        assert parent_client.cookies.get("widget") is None
+
+        await derived.aclose()
+        assert created_clients[0].is_closed is True
+
+        await parent.request("GET", "/parent")
+        assert "session=secret" in parent_seen[0].headers["cookie"]
+    finally:
+        await parent_client.aclose()
+
+
+async def test_derive_with_external_client_does_not_own_or_close_it() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200)
+
+    parent, parent_client = _transport(handler)
+    widget_client = _ext_client(handler, base_url="https://widget.example")
+    try:
+        derived = parent.derive(
+            base_url="https://widget.example",
+            client=widget_client,
+        )
+        await derived.request("GET", "/widget")
+        await derived.aclose()
+        assert widget_client.is_closed is False
+    finally:
+        await parent_client.aclose()
+        await widget_client.aclose()
+
+    assert str(captured[0].url) == "https://widget.example/widget"
+
+
+async def test_derive_merges_sensitive_url_values_into_api_errors() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, content=b"missing")
+
+    parent, parent_client = _transport(handler, sensitive_url_values=("parent-tok",))
+    widget_client = _ext_client(handler, base_url="https://widget.example")
+    derived = parent.derive(
+        base_url="https://widget.example",
+        sensitive_url_values=("tok-1",),
+        client=widget_client,
+    )
+    try:
+        with pytest.raises(NotFoundError) as info:
+            await derived.request("GET", "/messaging-api/projects/parent-tok/chatwidget/tok-1/")
+    finally:
+        await parent_client.aclose()
+        await widget_client.aclose()
+
+    assert "tok-1" not in info.value.url
+    assert "parent-tok" not in info.value.url
+    assert "tok-1" not in str(info.value)
+    assert "parent-tok" not in str(info.value)
+    assert "***" in info.value.url
+
+
+async def test_derive_rejects_invalid_base_url() -> None:
+    parent, client = _transport(lambda request: httpx.Response(200))
+    async with client:
+        with pytest.raises(ConfigurationError):
+            parent.derive(base_url="ftp://widget.example")
+
+
+async def test_derive_applies_explicit_auth_and_default_headers() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200)
+
+    parent, parent_client = _transport(
+        handler,
+        auth=BearerAuth(TOKEN),
+        default_headers={"Product": "botadmin"},
+    )
+    widget_client = _ext_client(handler, base_url="https://widget.example")
+    try:
+        derived = parent.derive(
+            base_url="https://widget.example",
+            auth=BearerAuth("widget-token"),
+            default_headers={"X-Widget": "1"},
+            client=widget_client,
+        )
+        await derived.request("GET", "/widget")
+    finally:
+        await parent_client.aclose()
+        await widget_client.aclose()
+
+    assert captured[0].headers["Authorization"] == "Bearer widget-token"
+    assert captured[0].headers["X-Widget"] == "1"
+    assert "Product" not in captured[0].headers

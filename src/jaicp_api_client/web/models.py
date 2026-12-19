@@ -9,7 +9,10 @@ from pydantic import Field, field_validator
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.models.base import ApiModel, epoch_ms_to_datetime
 from jaicp_api_client.secrets import Secret
-from jaicp_api_client.validation import validate_log_stream_path
+from jaicp_api_client.validation import (
+    validate_log_stream_path,
+    validate_test_widget_script_url,
+)
 
 
 class EnvVar(ApiModel):
@@ -211,4 +214,75 @@ class ServerLogBatch(ApiModel):
 
     def __str__(self) -> str:
         """Строковое представление без сообщений записей."""
+        return self.__repr__()
+
+
+class TestWidget(ApiModel):
+    """Ссылка на скрипт опубликованного тестового чат-виджета.
+
+    URL скрипта содержит токен и не выводится в `repr`/`str`.
+    """
+
+    # Имя начинается с Test, но это модель, а не тест pytest.
+    __test__ = False
+
+    script_url: str
+
+    @field_validator("script_url", mode="before")
+    @classmethod
+    def _validate_script_url(cls, value: object) -> str:
+        """Проверить URL скрипта виджета без раскрытия значения."""
+        if not isinstance(value, str):
+            raise ValueError("script_url: ожидается строка")
+        try:
+            return validate_test_widget_script_url(value)
+        except ConfigurationError:
+            raise ValueError("script_url: недопустимый URL скрипта виджета") from None
+
+    def __repr__(self) -> str:
+        """Не показывать URL скрипта и токен виджета."""
+        return "TestWidget()"
+
+    def __str__(self) -> str:
+        """Строковое представление без URL скрипта и токена."""
+        return self.__repr__()
+
+
+class TestWidgetMessage(ApiModel):
+    """Сообщение бота из тестового чат-виджета.
+
+    Текст, трассировка и лишние поля могут содержать пользовательские данные,
+    поэтому не выводятся в `repr`/`str`.
+    """
+
+    # Имя начинается с Test, но это модель, а не тест pytest.
+    __test__ = False
+
+    text: str
+    timestamp: datetime | None = None
+    markup: str | None = None
+    hidden_message: bool = False
+    error_stacktrace: str | None = None
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _parse_timestamp(cls, value: object) -> datetime | None:
+        """Перевести epoch-мс платформы в `datetime` UTC."""
+        return epoch_ms_to_datetime(value)
+
+    @field_validator("hidden_message", mode="before")
+    @classmethod
+    def _require_bool_hidden_message(cls, value: object) -> bool:
+        """Принимать для `hiddenMessage` только логическое значение."""
+        if not isinstance(value, bool):
+            raise ValueError("hidden_message: ожидается логическое значение")
+        return value
+
+    def __repr__(self) -> str:
+        """Показать только время сообщения, скрывая текст и лишние поля."""
+        timestamp = self.timestamp.isoformat() if self.timestamp is not None else None
+        return f"TestWidgetMessage(timestamp={timestamp!r})"
+
+    def __str__(self) -> str:
+        """Строковое представление без текста и лишних полей."""
         return self.__repr__()

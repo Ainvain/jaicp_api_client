@@ -369,6 +369,95 @@ async with WebClient(config=config, auth=web_auth) as web:
   `/restapi/serverLogs/*` получает 401. Endpoint недокументирован и может
   меняться между сборками; на on-prem его наличие и формат не проверялись.
 
+## Тестовый чат-виджет
+
+Тестовый чат-виджет («Тестировать бота») публикует проект в тестовом режиме, не
+создавая основной публичный канал, и позволяет пройти диалог с ботом через
+веб-сессию:
+
+```python
+import logging
+import os
+
+from jaicp_api_client import (
+    DeploySyntaxError,
+    DeployTestsFailedError,
+    JaicpConfig,
+    TestWidgetTimeoutError,
+    WebClient,
+    WebSessionAuth,
+)
+
+# httpx 0.29 пишет полный URL (с токеном виджета) на уровне INFO — поднимите уровень логгера.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+config = JaicpConfig.from_env()
+web_auth = WebSessionAuth(os.environ["JAICP_EMAIL"], os.environ["JAICP_PASSWORD"])
+async with WebClient(config=config, auth=web_auth) as web:
+    try:
+        widget = await web.test_widget.publish("demo-project", skip_tests=False, force_deploy=True)
+    except DeploySyntaxError as exc:
+        print("Ошибки синтаксиса:", [(i.file, i.line, i.column, i.message) for i in exc.issues])
+    except DeployTestsFailedError as exc:
+        print("Провал тестов:", [(e.file, e.test_case, e.line, e.message) for e in exc.test_errors])
+    else:
+        # script_url содержит токен виджета — не логируйте его.
+        try:
+            async with web.test_widget.open_chat(widget) as chat:
+                await chat.start()
+                reply = await chat.receive(timeout=10)
+                # Текст диалога (reply.text/answer.text) может содержать пользовательские
+                # данные — не логируйте его; безопасно выводить только метаданные.
+                print("Ответ на /start:", len(reply.text), reply.timestamp)
+                answer = await chat.ask("hello", timeout=10)
+                print("Ответ на hello:", len(answer.text), answer.timestamp)
+        except TestWidgetTimeoutError as exc:
+            print("Бот не ответил за отведённое время:", exc.timeout)
+```
+
+Особенности:
+
+- `publish` не создаёт основной публичный канал (платформа использует служебный
+  `TEST_WIDGET`) и возвращает `TestWidget` с URL скрипта `script_url`. Режимы
+  `skip_tests`: `skip_tests=False` запускает автотесты синхронно, `skip_tests=True`
+  пропускает их; синтаксис проверяется в обоих случаях. `force_deploy=True`
+  принудительно выполняет публикацию.
+- Провал автотестов и синтаксическая ошибка поднимают типизированные
+  `DeployTestsFailedError` (`test_errors`) и `DeploySyntaxError` (`issues`);
+  `output` в них ограничен лимитом тела ответа `ApiError.body` (4096 символов).
+- `receive` и `ask` ограничены общим `timeout` (по умолчанию 60 с); по его
+  истечении поднимается `TestWidgetTimeoutError`. Long polling платформы может
+  длиться ~31 с и присылать служебные конверты `state`/`empty`/`heartbeat` —
+  они пропускаются до первого сообщения бота (`text`).
+- `start()` отправляет скрытый `/start`; `send()` только отправляет текст,
+  `receive()` ждёт ответ; `ask()` объединяет `send` и `receive`. Повторный
+  `open_chat` открывает новую сессию с новыми идентификаторами.
+- Cookie веб-сессии изолированы: транспорт чата создаётся с отдельным
+  HTTP-клиентом и пустым cookie jar, поэтому cookie веб-сессии и заголовок
+  `Product: botadmin` на хост виджета не уходят, а `Set-Cookie` виджета не
+  меняет cookie jar веб-сессии.
+- `script_url` и токен виджета находятся в URL и в поле `channelId`; `TestWidget`
+  и `TestWidgetMessage` скрывают `script_url`, текст и `model_extra` из
+  `repr`/`str`, токен маскируется в ошибках транспорта. `model_dump()` и
+  `model_dump_json()` раскрывают значения, а сообщения диалога могут содержать
+  пользовательские данные — дампы и диалоги не логируйте. `httpx` 0.29 на уровне
+  INFO пишет полный URL с токеном — поднимите логгер `httpx` до `WARNING`.
+- Ограничение по `data`: протокол тестового виджета не передаёт метаданные
+  запроса. Виджет технически доступен во всех проектах, но сценарии,
+  завязанные на `data`, через него работают некорректно — это ограничение
+  применимости сценария, а не ошибка API. Для таких сценариев используйте
+  тестовый канал.
+- Сохранённый URL скрипта не содержит `accountId` и открывается в текущем
+  аккаунте веб-сессии; для другого аккаунта нужен `WebClient` с явным
+  `account_id`.
+- Тестовый виджет не заменяет публикацию в боевой канал (R4) и Chat API (R9).
+  Голосовой виджет, история переписки, состояние виджета и загрузка файлов
+  (`fileRequest`/`uploadError`) в этап не входят.
+- Веб-endpoints `testwidget/*` и `messaging-api` недокументированы и могут
+  меняться между сборками; проверены на облаке, на on-prem не проверялись
+  (возможны отличия хоста/префикса URL скрипта, `accountId` и служебных
+  конвертов).
+
 ## Переменные окружения
 
 Переменные окружения необязательны: библиотека работает и без них — для разовых скриптов задайте `JaicpConfig(base_url=...)` и `BearerAuth(token)` напрямую. Переменные ниже читает только `JaicpConfig.from_env()` и примеры из документации.

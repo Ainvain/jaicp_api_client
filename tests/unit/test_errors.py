@@ -338,3 +338,18 @@ def test_deploy_timeout_error_has_request_id_and_timeout() -> None:
     assert exc.task_id is None
     assert exc.output is None
     assert "12.5" not in str(exc) or "Таймаут публикации" in str(exc)
+
+
+def test_widget_timeout_error_exposes_timeout_outside_text() -> None:
+    from jaicp_api_client.errors import TestWidgetTimeoutError
+
+    assert issubclass(TestWidgetTimeoutError, JaicpError)
+
+    exc = TestWidgetTimeoutError("Таймаут тестового виджета", timeout=0.25)
+
+    assert exc.timeout == 0.25
+    assert str(exc) == "Таймаут тестового виджета"
+    assert "0.25" not in str(exc)
+    assert "0.25" not in repr(exc)
+    with pytest.raises(TypeError):
+        TestWidgetTimeoutError("Таймаут тестового виджета", 0.25)
