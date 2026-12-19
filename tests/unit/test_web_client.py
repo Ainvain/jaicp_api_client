@@ -211,3 +211,33 @@ async def test_content_service_bound_with_same_transport_and_account() -> None:
     assert seen[0].url.path == "/api/editorbe/accounts/77/projects/demo project/content/tree"
     assert client2.content._transport is client2._transport  # type: ignore[attr-defined]
     assert client2.content._account is client2._account  # type: ignore[attr-defined]
+
+
+async def test_logs_service_bound_with_same_transport() -> None:
+    from jaicp_api_client.web.logs import ServerLogsService
+
+    async with WebClient(config=JaicpConfig(base_url=BASE), auth=_web_auth()) as client:
+        assert isinstance(client.logs, ServerLogsService)
+        assert client.logs._transport is client._transport  # type: ignore[attr-defined]
+
+    transport = _transport(lambda request: httpx.Response(200, json={}))
+    client2 = WebClient.from_transport(transport, account_id=77)
+    assert isinstance(client2.logs, ServerLogsService)
+    assert client2.logs._transport is transport  # type: ignore[attr-defined]
+
+
+def test_web_exports_server_logs_api_without_batch() -> None:
+    import jaicp_api_client.web as web
+    from jaicp_api_client.web import models
+    from jaicp_api_client.web.logs import ServerLogIterator, ServerLogsService
+
+    expected = {
+        "ServerLogEntry": models.ServerLogEntry,
+        "ServerLogIterator": ServerLogIterator,
+        "ServerLogStream": models.ServerLogStream,
+        "ServerLogsService": ServerLogsService,
+    }
+    for name, obj in expected.items():
+        assert name in web.__all__, name
+        assert getattr(web, name) is obj
+    assert "ServerLogBatch" not in web.__all__

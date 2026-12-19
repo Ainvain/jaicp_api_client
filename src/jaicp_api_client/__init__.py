@@ -122,6 +122,10 @@ from jaicp_api_client.web import (
     ProjectContentService,
     SecretMetadata,
     SecretsService,
+    ServerLogEntry,
+    ServerLogIterator,
+    ServerLogsService,
+    ServerLogStream,
     WebClient,
 )
 
@@ -233,6 +237,10 @@ __all__ = [
     "SecretMetadata",
     "SecretsService",
     "ServerError",
+    "ServerLogEntry",
+    "ServerLogIterator",
+    "ServerLogStream",
+    "ServerLogsService",
     "SpellerEntry",
     "SpellerService",
     "TrainingService",

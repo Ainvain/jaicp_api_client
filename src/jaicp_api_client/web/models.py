@@ -6,8 +6,10 @@ from datetime import UTC, datetime
 
 from pydantic import Field, field_validator
 
+from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.models.base import ApiModel, epoch_ms_to_datetime
 from jaicp_api_client.secrets import Secret
+from jaicp_api_client.validation import validate_log_stream_path
 
 
 class EnvVar(ApiModel):
@@ -111,3 +113,102 @@ class ContentFile(ApiModel):
     @classmethod
     def _parse_last_modified(cls, value: object) -> datetime | None:
         return _parse_content_date(value)
+
+
+class ServerLogEntry(ApiModel):
+    """Запись серверного лога из потока `serverLogs`.
+
+    Сообщение может содержать токены и персональные данные, поэтому не
+    выводится в `repr`/`str`.
+    """
+
+    timestamp: datetime
+    message: str
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _parse_timestamp(cls, value: object) -> datetime:
+        """Принять ISO-строку или `datetime` и привести время к UTC."""
+        if isinstance(value, datetime):
+            parsed = value
+        elif isinstance(value, str):
+            try:
+                parsed = datetime.fromisoformat(value)
+            except ValueError:
+                raise ValueError("timestamp должен быть строкой ISO или datetime") from None
+        else:
+            raise ValueError("timestamp должен быть строкой ISO или datetime")
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=UTC)
+        try:
+            return parsed.astimezone(UTC)
+        except OverflowError:
+            raise ValueError("timestamp выходит за допустимый диапазон") from None
+
+    def __repr__(self) -> str:
+        """Показать только время записи, скрывая сообщение и лишние поля."""
+        return f"ServerLogEntry(timestamp={self.timestamp.isoformat()})"
+
+    def __str__(self) -> str:
+        """Строковое представление без сообщения и лишних полей."""
+        return self.__repr__()
+
+
+class ServerLogStream(ApiModel):
+    """Параметры потока серверных логов из `serverLogs/watch`.
+
+    Путь потока и идентификатор клиента не выводятся в `repr`/`str`.
+    """
+
+    log_stream_url: str
+    bot_id: str | None = None
+    client_id: str | None = None
+    empty_client: bool = False
+
+    @field_validator("log_stream_url", mode="before")
+    @classmethod
+    def _validate_log_stream_url(cls, value: object) -> str:
+        """Проверить относительный путь потока логов без раскрытия значения."""
+        if not isinstance(value, str):
+            raise ValueError("log_stream_url: ожидается строка")
+        try:
+            return validate_log_stream_path(value)
+        except ConfigurationError:
+            raise ValueError("log_stream_url: недопустимый путь потока логов") from None
+
+    @field_validator("empty_client", mode="before")
+    @classmethod
+    def _require_bool_empty_client(cls, value: object) -> bool:
+        """Принимать для `emptyClient` только логическое значение."""
+        if not isinstance(value, bool):
+            raise ValueError("empty_client: ожидается логическое значение")
+        return value
+
+    def __repr__(self) -> str:
+        """Показать только `bot_id` и `empty_client`."""
+        return f"ServerLogStream(bot_id={self.bot_id!r}, empty_client={self.empty_client})"
+
+    def __str__(self) -> str:
+        """Строковое представление без пути потока и идентификатора клиента."""
+        return self.__repr__()
+
+
+class ServerLogBatch(ApiModel):
+    """Пачка записей из ответа потока `serverLogs/v2`.
+
+    Внутренняя модель разбора: сообщения не выводятся в `repr`/`str`.
+    """
+
+    common_logs: list[ServerLogEntry] = Field(default_factory=list)
+    new_runtime_logs: list[ServerLogEntry] = Field(default_factory=list)
+
+    def __repr__(self) -> str:
+        """Показать только размеры списков записей."""
+        return (
+            f"ServerLogBatch(common_logs={len(self.common_logs)}, "
+            f"new_runtime_logs={len(self.new_runtime_logs)})"
+        )
+
+    def __str__(self) -> str:
+        """Строковое представление без сообщений записей."""
+        return self.__repr__()

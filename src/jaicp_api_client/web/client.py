@@ -1,4 +1,4 @@
-"""Фасад веб-контура: переменные среды, секреты и резервная копия проекта."""
+"""Фасад веб-контура: переменные среды, секреты, резервная копия и серверные логи."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from jaicp_api_client.web.account import AccountResolver
 from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
+from jaicp_api_client.web.logs import ServerLogsService
 from jaicp_api_client.web.nlp_token import NlpTokenService
 from jaicp_api_client.web.secrets import SecretsService
 
@@ -26,6 +27,7 @@ class WebClient:
     backup: ProjectBackupService
     nlp_token: NlpTokenService
     content: ProjectContentService
+    logs: ServerLogsService
 
     def __init__(
         self,
@@ -99,6 +101,7 @@ class WebClient:
         self.backup = ProjectBackupService(self._transport, self._account)
         self.nlp_token = NlpTokenService(self._transport, self._account)
         self.content = ProjectContentService(self._transport, self._account)
+        self.logs = ServerLogsService(self._transport)
 
     async def account_id(self) -> int:
         """Вернуть `accountId` текущей сессии (явный или из `check-authorized`)."""

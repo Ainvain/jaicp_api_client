@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Sequence
 from urllib.parse import quote
 
 from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.secrets import Secret
+
+_LOG_STREAM_PATH_PREFIX = "/restapi/serverLogs/v2/"
 
 
 def validate_positive_id(value: int, field: str) -> None:
@@ -124,6 +127,41 @@ def validate_file_path(value: str) -> str:
     for segment in value.split("/")[1:]:
         if segment in ("", ".", "..") or not segment.strip():
             raise ConfigurationError("file_path: недопустимый сегмент пути")
+    return value
+
+
+def validate_log_stream_path(value: str) -> str:
+    """Проверить относительный путь потока серверных логов.
+
+    Путь должен начинаться с `/restapi/serverLogs/v2/` и содержать ровно один
+    сегмент `{accountId}:{streamId}`. Пробелы, управляющие символы, обратный
+    слэш, `%`, query, fragment, лишние `/` и сегменты `.`/`..` запрещены.
+
+    Args:
+        value: Относительный путь потока логов.
+
+    Returns:
+        Исходный путь без изменений.
+
+    Raises:
+        ConfigurationError: путь пустой или содержит недопустимые части.
+    """
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or any(char.isspace() or unicodedata.category(char) == "Cc" for char in value)
+        or any(char in value for char in "\\%?#")
+        or not value.startswith(_LOG_STREAM_PATH_PREFIX)
+    ):
+        raise ConfigurationError("log_stream_url: недопустимый путь потока логов")
+
+    segment = value.removeprefix(_LOG_STREAM_PATH_PREFIX)
+    if "/" in segment or segment.count(":") != 1:
+        raise ConfigurationError("log_stream_url: недопустимый сегмент пути потока логов")
+
+    account_id, stream_id = segment.split(":", 1)
+    if not account_id or not stream_id or account_id in (".", "..") or stream_id in (".", ".."):
+        raise ConfigurationError("log_stream_url: недопустимый сегмент пути потока логов")
     return value
 
 

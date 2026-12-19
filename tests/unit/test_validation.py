@@ -8,6 +8,7 @@ from jaicp_api_client.errors import ConfigurationError
 from jaicp_api_client.validation import (
     validate_file_path,
     validate_intent_path,
+    validate_log_stream_path,
     validate_path_segment,
     validate_positive_id,
     validate_positive_ids,
@@ -105,3 +106,62 @@ def test_validate_file_path_accepts_absolute_path_without_encoding() -> None:
 def test_validate_file_path_rejects_bad_values(value: object) -> None:
     with pytest.raises(ConfigurationError):
         validate_file_path(value)  # type: ignore[arg-type]
+
+
+def test_validate_log_stream_path_returns_valid_path_as_is() -> None:
+    path = "/restapi/serverLogs/v2/<account-id>:<stream-id>"
+
+    assert validate_log_stream_path(path) == path
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        42,
+        "",
+        "   ",
+        " /restapi/serverLogs/v2/account:stream",
+        "/restapi/serverLogs/v2/account:stream ",
+        "/restapi/serverLogs/v2/acc ount:stream",
+        "/restapi/serverLogs/v2/account:str eam",
+        "/serverLogs/v2/account:stream",
+        "restapi/serverLogs/v2/account:stream",
+        "/restapi/serverLogs/v2",
+        "/restapi/serverLogs/v2/",
+        "https://example.test/restapi/serverLogs/v2/account:stream",
+        "/restapi/serverLogs/v2/account:stream?limit=1",
+        "/restapi/serverLogs/v2/account:stream#fragment",
+        "/restapi/serverLogs/v2/account:stream\\tail",
+        "/restapi/serverLogs/v2/account%3Astream",
+        "/restapi/serverLogs/v2/account:str\x00eam",
+        "/restapi/serverLogs/v2/account:str\neam",
+        "/restapi//serverLogs/v2/account:stream",
+        "/restapi/serverLogs/v2//account:stream",
+        "/restapi/serverLogs/v2/account//stream",
+        "/restapi/serverLogs/v2/account:stream/",
+        "/restapi/serverLogs/v2/accountstream",
+        "/restapi/serverLogs/v2/account:stream:extra",
+        "/restapi/serverLogs/v2/:stream",
+        "/restapi/serverLogs/v2/account:",
+        "/restapi/serverLogs/v2/.:stream",
+        "/restapi/serverLogs/v2/..:stream",
+        "/restapi/serverLogs/v2/account:.",
+        "/restapi/serverLogs/v2/account:..",
+    ],
+)
+def test_validate_log_stream_path_rejects_invalid_values(value: object) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_log_stream_path(value)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "/restapi/serverLogs/v2/account:str\x80eam",
+        "/restapi/serverLogs/v2/account:str\x9feam",
+    ],
+)
+def test_validate_log_stream_path_rejects_c1_control_characters(value: str) -> None:
+    with pytest.raises(ConfigurationError):
+        validate_log_stream_path(value)

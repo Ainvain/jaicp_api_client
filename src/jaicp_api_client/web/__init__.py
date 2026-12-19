@@ -9,6 +9,7 @@ from jaicp_api_client.web.backup import ProjectBackupService
 from jaicp_api_client.web.client import WebClient
 from jaicp_api_client.web.content import ProjectContentService
 from jaicp_api_client.web.envvars import EnvVarsService
+from jaicp_api_client.web.logs import ServerLogIterator, ServerLogsService
 from jaicp_api_client.web.models import (
     AccountRef,
     AuthorizedSession,
@@ -17,6 +18,8 @@ from jaicp_api_client.web.models import (
     ContentTree,
     EnvVar,
     SecretMetadata,
+    ServerLogEntry,
+    ServerLogStream,
     UserData,
 )
 from jaicp_api_client.web.nlp_token import NlpTokenService
@@ -36,6 +39,10 @@ __all__ = [
     "ProjectContentService",
     "SecretMetadata",
     "SecretsService",
+    "ServerLogEntry",
+    "ServerLogIterator",
+    "ServerLogStream",
+    "ServerLogsService",
     "UserData",
     "WebClient",
 ]

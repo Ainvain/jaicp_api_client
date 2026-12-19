@@ -196,3 +196,20 @@ def test_r4_public_api_is_exported() -> None:
         "ProjectContentService",
     }
     assert web_expected <= set(pkg.web.__all__)
+
+
+def test_r5_public_api_is_exported() -> None:
+    import jaicp_api_client as pkg
+
+    expected = {
+        "ServerLogsService",
+        "ServerLogIterator",
+        "ServerLogStream",
+        "ServerLogEntry",
+    }
+    assert expected <= set(pkg.__all__)
+    for name in expected:
+        assert hasattr(pkg, name), name
+    assert expected <= set(pkg.web.__all__)
+    assert "ServerLogBatch" not in pkg.__all__
+    assert "ServerLogBatch" not in pkg.web.__all__

@@ -35,6 +35,9 @@
 - `ProjectContentService` (`WebClient.content`): `tree`, `read_file`, `write_file`, `delete_file`, `push` для локальной загрузки кода через веб-API; модели `ContentTree`, `ContentFileInfo`, `ContentFile`; `validate_file_path`.
 - `HttpTransport`: поддержка `httpx.Timeout` в `request`/`request_json` и метод `timeout_with_read`; общий `epoch_ms_to_datetime` для моделей R3/R4.
 - База знаний `docs/knowledge/deploy.md` с фактами по публикации, Async API и `content/*`, исправления `public-api.md`/`platform.md`, раздел README «Проверка и публикация» и E2E-сценарии R4.
+- `ServerLogsService` (`WebClient.logs`): `watch` запускает поток серверных логов проекта, `iter_logs` — асинхронный итератор с серверным курсором и продолжением по сохранённому `log_stream_url`, штатным завершением по `idle_timeout` и отменой активного запроса на стороне клиента (`aclose`, `async with`).
+- Модели `ServerLogStream` и `ServerLogEntry` со скрытыми в `repr`/`str` путём потока и сообщениями; `validate_log_stream_path` для проверки относительного пути потока `/restapi/serverLogs/v2/...`.
+- База знаний `docs/knowledge/logs.md`, раздел README «Логи» и E2E-сценарии R5.
 
 ### Fixed
 
