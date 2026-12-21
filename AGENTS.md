@@ -18,7 +18,7 @@ Python-клиент (3.12+) и MCP-сервер для JAICP (Just AI): прое
 
 - `src/jaicp_api_client/` — библиотека; `mcp_server/` — только тонкий адаптер над её публичным API.
 - `tests/unit/` — без сети; `tests/e2e/` — против реального инстанса, маркер `e2e`.
-- `docs/README.md` — индекс: `conventions/`, `adr/`, `knowledge/`, `plans/`.
+- `docs/README.md` — индекс: `conventions/`, `adr/`, `knowledge/`, `manual/`, `plans/`.
 - `pyproject.toml` — единственный источник истины для ruff, mypy, pytest и зависимостей.
 
 ## Команды

@@ -52,6 +52,10 @@
 - Модели Chat API (`ChatClientInfo`, `ChatResponse`, `ChatResponseData`, `ChatRequest`, `ChatQuestion`, `ChatEvent`, `ChatEventsPage`, `ChatHistoryMessage`, `ChatHistoryPage`, `ChatState`) с безопасными `repr`/`str`, ошибки `ChatError`, `ChatChannelNotFoundError`, `ChatStateNotFoundError`, `ChatValidationError`, `ChatPlatformError`, перевод кодов `chatadapter.*`.
 - База знаний `docs/knowledge/chat.md`, раздел README «Chat API» и E2E-сценарии R9 (channel и unified режимы).
 
+### Changed
+
+- Пользовательская документация вынесена из README в `docs/manual/`: главы по модулям и сценариям с примерами, полный справочник методов, моделей, перечислений и ошибок; README сокращён до обзора и ссылок; добавлены тесты примеров, ссылок и полноты справочника.
+
 ### Fixed
 
 - Пробелы и `\r` по краям значений `JAICP_*` и учётных данных больше не ломают запросы: значения обрезаются, пробельные считаются незаданными.

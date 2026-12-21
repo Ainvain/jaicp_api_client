@@ -12,6 +12,7 @@
 | [`conventions/review-lessons.md`](conventions/review-lessons.md) | договорённости и «грабли» ревью, повторяющиеся паттерны находок |
 | [`conventions/docs.md`](conventions/docs.md) | как вести эту документацию |
 | [`adr/README.md`](adr/README.md) | принятые архитектурные решения и шаблон |
+| [`manual/README.md`](manual/README.md) | руководство пользователя: главы с примерами и справочник API |
 | [`knowledge/README.md`](knowledge/README.md) | справочник проверенных фактов о платформе |
 | [`plans/README.md`](plans/README.md) | формат дизайнов и планов этапов |
 
