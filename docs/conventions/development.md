@@ -12,14 +12,14 @@
 | HTTP | httpx (async) |
 | Модели данных | pydantic v2 |
 | Линт и формат | ruff (lint + format), line-length 100 |
-| Типы | mypy strict по `src/` |
+| Типы | mypy strict по `src/` и `mcp_server/` |
 | Тесты | pytest + pytest-asyncio, `httpx.MockTransport` |
 | Хуки | pre-commit |
 | Версионирование | SemVer, CHANGELOG по Keep a Changelog |
 
 ## Структура и границы
 
-- `src/jaicp_api_client/` — единственный пакет; тесты — в `tests/`, зеркально структуре пакета.
+- `src/jaicp_api_client/` — библиотека, `mcp_server/` — MCP-адаптер (extra `mcp`); тесты — в `tests/`.
 - Слои: `http/` (транспорт, ретраи, ошибки) → доменные сервисы (`projects/`, `channels/`, `deploy/`, `chat/`, `logs/`) → `mcp_server/` (адаптер).
 - Зависимости направлены только внутрь: `mcp_server` может импортировать ядро, ядро не импортирует `mcp_server`.
 - Публичные и веб-API — разные адаптеры. Всё, что относится к API веб-интерфейса, изолируется в своём модуле и помечается как нестабильное.

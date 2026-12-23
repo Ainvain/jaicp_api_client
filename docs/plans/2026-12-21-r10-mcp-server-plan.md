@@ -1,8 +1,9 @@
 # R10. MCP-сервер — план
 
-- Статус: not started
+- Статус: done
+- Ревью кода: approved (2026-12-21, независимый субагент)
 - Дата: 2026-12-21
-- Дизайн: `docs/plans/2026-12-21-r10-mcp-server-design.md` (approved, ревизия 4)
+- Дизайн: `docs/plans/2026-12-21-r10-mcp-server-design.md` (approved, ревизия 5)
 - Ветка: `feat/r10-mcp-server` (правки на месте, в корне репозитория)
 - Базовая ветка: `chore/release-prep`
 - Команда проверки: `uv run pytest -m "not e2e" -q`
@@ -109,12 +110,15 @@ Run: те же тесты → PASS.
 pytest.importorskip("mcp")
 
 async def test_nlp_token_project_mismatch_rejected_before_network():
-    settings = make_settings(nlp_token="<token>", nlp_project="a")
+    settings = make_settings(nlp_token=Secret("<token>"), nlp_project="a")
     factory = DefaultClientFactory(settings.config, settings)
     with pytest.raises(ConfigurationError):
-        await factory.nlp("b")
+        await factory.nlp_token("b")
 ```
-Тесты: кэш `PublicClient`/`WebClient`/`ChatClient`, `nlp(project)` с парой
+Контракт `ClientFactory`: `public()`, `web()`, `nlp_token(project)` (возвращает
+токен с проверкой пары и проекта до сети), `nlp_client(token)`, `chat()`;
+`Runtime` кэширует токен и клиенты под `asyncio.Lock`.
+Тесты: кэш `PublicClient`/`WebClient`/`ChatClient`, `nlp_token(project)` + `nlp_client(token)` с парой
 `JAICP_NLP_TOKEN`+`JAICP_NLP_PROJECT` и ошибка при несовпадении проекта или
 неполной паре (лениво, до сети), получение токена через web `nlp_token.get`,
 кэш по `(project, token)`, `chat()` с неверным `JAICP_CHAT_UNIFIED` и без
@@ -125,7 +129,7 @@ async def test_nlp_token_project_mismatch_rejected_before_network():
 
 Run: `uv run pytest tests/unit/test_mcp_runtime.py -q` → expect FAIL.
 
-**Реализация:** `ClientFactory` (Protocol) с `public/web/nlp/chat`;
+**Реализация:** `ClientFactory` (Protocol) с `public/web/nlp_token/nlp_client/chat`;
 `DefaultClientFactory` (ленивая проверка env-токенов, `ConfigurationError`);
 `Runtime` с кэшами под `asyncio.Lock`, `add_sensitive`, `register_stream`,
 `get_stream`, `aclose`. Фейковые клиенты для тестов создаются в тесте.
@@ -236,7 +240,9 @@ JSON-строка в `value` и `access_token` сохраняется; неве�
 
 Run: FAIL (инструментов нет).
 
-**Реализация:** инструменты по дизайну с `Annotated[str, Field(...)]` для
+**Реализация:** числовые параметры используют `StrictInt`/`StrictFloat`
+(`BeforeValidator` отклоняет `bool`); инструменты по дизайну с
+`Annotated[str, Field(...)]` для
 `value`/`access_token` (sentinel `""` для необязательного `access_token`) и
 для всех необязательных строковых параметров, которые могут быть
 произвольным текстом (`channel_name`, `description`, `template_name`,

@@ -7,8 +7,8 @@ Python-клиент для платформы [JAICP](https://help.cloud.just-ai
 
 Статус — pre-alpha `0.0.1`. Реализованы проекты и каналы, настройки
 веб-контура, NLP Direct, публикация, логи, тестовый виджет, отчёты, выбор
-аккаунта и Chat API. MCP-сервер запланирован (R10) и пока не реализован.
-Публикация в PyPI отложена; установка — из репозитория. История изменений —
+аккаунта, Chat API и MCP-сервер (R10, extra `mcp`). Публикация в PyPI
+отложена; установка — из репозитория. История изменений —
 [CHANGELOG.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CHANGELOG.md).
 
 ## Установка
@@ -64,6 +64,7 @@ asyncio.run(main())
 | [Chat API](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/chat-api.md) | отправка, события, история, состояние |
 | [Ошибки и их обработка](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/errors.md) | иерархия ошибок и логирование |
 | [Сквозные сценарии CI](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/ci-recipes.md) | сборка, проверка и публикация бота |
+| [MCP-сервер](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/mcp-server.md) | запуск и инструменты MCP-сервера |
 
 ## Разработка
 

@@ -1,12 +1,15 @@
 # R10. MCP-сервер — дизайн
 
-- Статус: review
+- Статус: approved
 - Дата: 2026-12-21
-- Ревизия: 4 (по ревью плана: единая схема типизации параметров, sentinel
-  для необязательного access_token, SafeFastMCP по цепочке исключений,
-  Runtime создаётся только в lifespan, уточнён subprocess-тест без extra)
+- Ревизия: 5 (по ревью кода: контракт ClientFactory разделён на
+  nlp_token/nlp_client, Runtime кэширует NLP-токен под asyncio.Lock,
+  строгие числовые типы отклоняют bool, маскирование вынесено в masking.py,
+  лог непредвиденных ошибок без значений, readOnly-аннотации reports_download/
+  logs_watch, тесты закрытия итератора и валидации до клиента)
 - Ревьювер: ревьювер планов (субагент)
-- Вердикт: ожидается
+- Ревью кода: approved (2026-12-21, независимый субагент)
+- Вердикт: approved (2026-12-21, ревизия 5)
 
 ## Цель
 
@@ -92,21 +95,24 @@
 
 ### Клиенты и NLP-токен
 
-- `mcp_server/clients.py` — `ClientFactory` (протокол) и
+- `mcp_server/clients.py` — `ClientFactory` (протокол: `public()`, `web()`,
+  `async nlp_token(project_short_name)`, `nlp_client(token)`, `chat()`) и
   `DefaultClientFactory(config, settings)`:
   - `public()` и `web()` — клиенты из `JaicpConfig` и соответствующих
     секретов;
-  - `nlp(project_short_name)`: если задана пара `JAICP_NLP_TOKEN` +
+  - `nlp_token(project_short_name)`: если задана пара `JAICP_NLP_TOKEN` +
     `JAICP_NLP_PROJECT`, проверяет точное совпадение
     `project_short_name == JAICP_NLP_PROJECT` и иначе поднимает
     `ConfigurationError` **до сетевого запроса**; токен — из env. Если пара
-    не задана, получает токен через `WebClient.nlp_token.get(project)`;
-    клиенты кэшируются по `(project_short_name, token)`, токен добавляется
-    в множество чувствительных значений `Runtime`;
-  - `chat()` — `ChatClient` из `JAICP_CHAT_TOKEN`, при `JAICP_CHAT_UNIFIED`
-    с `BearerAuth(JAICP_TOKEN)`.
-- `Runtime` кэширует клиенты по ключу контура/проекта и закрывает их в
-  `aclose()`; одновременные вызовы защищены `asyncio.Lock`.
+    не задана, получает токен через `WebClient.nlp_token.get(project)` и
+    кэширует его в фабрике под `asyncio.Lock` (общий для сессий);
+  - `nlp_client(token)` создаёт `NlpDirectClient`; `chat()` — `ChatClient`
+    из `JAICP_CHAT_TOKEN`, при `JAICP_CHAT_UNIFIED` с
+    `BearerAuth(JAICP_TOKEN)`.
+- `Runtime` кэширует токен NLP по проекту и клиенты по
+  `(project_short_name, token)` под своим `asyncio.Lock` (весь цикл
+  «получить/закэшировать токен + создать клиент»), добавляет токены в
+  множество чувствительных значений и закрывает клиенты в `aclose()`.
 
 ### Безопасная сериализация и ошибки
 
@@ -120,6 +126,8 @@
     `Channel.custom_data` (вместо неё `"<скрыто>"`, если поле — `str`;
     типизированный `BotChannelCustomData` сериализуется по объявленным
     полям без `model_extra`).
+  - `mask_sensitive_text` живёт в `mcp_server/masking.py` без импорта `mcp`;
+    `serialization.py` реэкспортирует её и импортирует `ToolError`.
   - `tool_error(exc)`: `JaicpError` → `ToolError` (из
     `mcp.server.fastmcp.exceptions`) с русским сообщением и allowlist
     безопасных атрибутов. Для `ApiError`/`TransportError`/
@@ -135,7 +143,8 @@
     `last_error`. `ValidationError` → `ToolError` с `loc`/`type` ошибки,
     полученными через `errors(include_input=False)`, без значений.
     Неожиданные исключения → `ToolError` с типом ошибки и записью типа в
-    stderr-лог без аргументов и тел.
+    stderr-лог (`logger = logging.getLogger("mcp_server")`) без аргументов и
+    тел.
   - `validate_model(model_cls, data)` и `validate_type(type_, data)` (через
     `TypeAdapter` для `list[AnalyticsFilter]`, `list[EntityRecordInput]`,
     `list[int]`, ISO-дат и т. п.) — ошибки преобразуются в `ToolError` без
@@ -154,6 +163,11 @@
     `validate_model`/`validate_type`; для словарей/списков FastMCP корректно
     разбирает JSON-строку в объект/массив, а неверный тип приводит к
     ошибке валидации.
+  - **Строгие числовые типы.** `StrictInt`/`StrictFloat` и их варианты
+    (`StrictIntOptional`, `StrictIntList`, `StrictIntOrStrOptional`) с
+    `BeforeValidator` отклоняют `bool` в целочисленных и дробных параметрах
+    до входа в тело инструмента (иначе Pydantic lax-режим превращает `true`
+    в `1`).
   - **Санитизация ошибок валидации FastMCP.** Аргументы валидируются
     `Tool.run` до входа в тело инструмента, и стандартный `ToolError`
     содержит `input_value` с переданным значением. `create_server` использует
@@ -194,8 +208,10 @@
   `@mcp.tool(...)` с русскими описаниями. Все инструменты возвращают
   `dict[str, Any]` (structured output), даже списки оборачиваются
   (`{"items": [...]}` или доменные ключи). Аннотации:
-  `readOnlyHint=True` для чтения, `destructiveHint=True` для удаления,
-  `deploy_start`/`reports_start`/`training_start` — запуск без ожидания.
+  `readOnlyHint=True` для чтения (включая `reports_download`, `logs_watch`,
+  `logs_read`, `reports_status`, `deploy_status`), `destructiveHint=True` для
+  удаления, `deploy_start`/`reports_start`/`training_start` — запуск без
+  ожидания. Аргументы инструментов валидируются до создания клиента.
 - Каждый инструмент принимает `ctx: Context` и получает `Runtime` через
   `get_runtime(ctx)`.
 
