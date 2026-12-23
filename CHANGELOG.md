@@ -51,8 +51,11 @@
 - `ChatClient` (`jaicp_api_client.chat`): `send`, `send_async`, `get_events` (long polling), `history`, `get_state`, `save_state`; channel-режим (токен в пути на `chat_base_url`) и unified-режим (`BearerAuth` `MESSAGING_API` + `CHAT-API-TOKEN` на `base_url`).
 - Модели Chat API (`ChatClientInfo`, `ChatResponse`, `ChatResponseData`, `ChatRequest`, `ChatQuestion`, `ChatEvent`, `ChatEventsPage`, `ChatHistoryMessage`, `ChatHistoryPage`, `ChatState`) с безопасными `repr`/`str`, ошибки `ChatError`, `ChatChannelNotFoundError`, `ChatStateNotFoundError`, `ChatValidationError`, `ChatPlatformError`, перевод кодов `chatadapter.*`.
 - База знаний `docs/knowledge/chat.md`, раздел README «Chat API» и E2E-сценарии R9 (channel и unified режимы).
+- CI GitHub Actions (Python 3.12/3.13): format, lint, mypy, unit-тесты, pre-commit и сборка пакета; `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`.
 
 ### Changed
+
+- Публичный URL репозитория в установке/README/`pyproject.toml` (`[project.urls]`), закреплённая версия Ruff в dev-зависимостях и pre-commit, `uv.lock` в индексе; sdist исключает `docs/` и внутренние md-файлы, оставляя запускаемые тесты.
 
 - Пользовательская документация вынесена из README в `docs/manual/`: главы по модулям и сценариям с примерами, полный справочник методов, моделей, перечислений и ошибок; README сокращён до обзора и ссылок; добавлены тесты примеров, ссылок и полноты справочника.
 

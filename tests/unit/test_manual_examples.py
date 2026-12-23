@@ -12,8 +12,10 @@ from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from contextlib import AbstractAsyncContextManager, AbstractContextManager
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pydantic
+import pytest
 
 import jaicp_api_client
 import jaicp_api_client.models as package_models
@@ -23,6 +25,8 @@ import jaicp_api_client.web as package_web
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MANUAL_DIR = REPO_ROOT / "docs" / "manual"
 README_PATH = REPO_ROOT / "README.md"
+
+pytestmark = pytest.mark.skipif(not MANUAL_DIR.exists(), reason="docs/manual отсутствует в sdist")
 MAX_LINES = 150
 
 PUBLIC_MODULE_ALLS = (
@@ -31,6 +35,7 @@ PUBLIC_MODULE_ALLS = (
     package_nlp.__all__,
     package_web.__all__,
 )
+PUBLIC_REPO_URL = "https://github.com/Ainvain/jaicp_api_client"
 PLACEHOLDER_RE = re.compile(r"<[a-z][a-z0-9-]*>")
 LOCAL_PATH_RE = re.compile(r"/home/|/Users/|/mnt/|[A-Za-z]:\\")
 URL_RE = re.compile(r"https?://[^\s\)\]\"'`]+")
@@ -513,6 +518,47 @@ def test_example_calls_match_signatures_and_models() -> None:
             _check_signatures_and_models(block, f"{path.relative_to(REPO_ROOT)}:python{index}")
 
 
+def _is_allowed_code_url(url: str) -> bool:
+    normalized = url.removeprefix("git+")
+    parts = urlsplit(normalized)
+    if parts.scheme != "https" or not parts.hostname:
+        return False
+    if parts.username is not None or parts.password is not None or parts.port is not None:
+        return False
+    host = parts.hostname
+    if PLACEHOLDER_RE.fullmatch(host):
+        return "@" not in parts.netloc
+    if host in {"example.invalid", "example.com"} or host.endswith(
+        (".example.invalid", ".example.com")
+    ):
+        return True
+    return (
+        parts.netloc == "github.com"
+        and host == "github.com"
+        and parts.path.rstrip("/") in {"/Ainvain/jaicp_api_client", "/Ainvain/jaicp_api_client.git"}
+    )
+
+
+def test_public_repo_url_allowlist() -> None:
+    assert _is_allowed_code_url("git+https://github.com/Ainvain/jaicp_api_client")
+    assert _is_allowed_code_url("https://github.com/Ainvain/jaicp_api_client")
+    assert _is_allowed_code_url("https://github.com/Ainvain/jaicp_api_client.git")
+    assert _is_allowed_code_url("https://<host>")
+    assert _is_allowed_code_url("https://example.invalid/api")
+    assert _is_allowed_code_url("https://example.com/x")
+    for bad in (
+        "https://github.com/other/repo",
+        "https://github.com/Ainvain/jaicp_api_client.git.evil.org",
+        "https://github.com/Ainvain/jaicp_api_client/../../evil",
+        "https://example.com.evil.org/x",
+        "https://<host>@evil.org/x",
+        "https://example.invalid@evil.org/x",
+        "http://github.com/Ainvain/jaicp_api_client",
+        "https://github.com:443/Ainvain/jaicp_api_client",
+    ):
+        assert not _is_allowed_code_url(bad), bad
+
+
 def test_no_local_paths_or_real_hosts() -> None:
     checked = [*_manual_files(), README_PATH]
     for path in checked:
@@ -522,13 +568,7 @@ def test_no_local_paths_or_real_hosts() -> None:
             if lang not in {"python", "bash", "sh"}:
                 continue
             for url in URL_RE.findall(body):
-                host_part = url.split("://", 1)[1]
-                allowed = (
-                    host_part.startswith("<")
-                    or host_part.startswith("example.invalid")
-                    or host_part.startswith("example.com")
-                )
-                assert allowed, f"{path}: реальный URL в блоке {lang}: {url}"
+                assert _is_allowed_code_url(url), f"{path}: реальный URL в блоке {lang}: {url}"
 
 
 def _is_allowed_secret_value(node: ast.expr, safe_vars: set[str]) -> bool:

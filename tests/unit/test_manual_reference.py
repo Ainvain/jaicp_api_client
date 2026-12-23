@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pydantic
+import pytest
 from pydantic.alias_generators import to_camel
 
 import jaicp_api_client as root
@@ -21,6 +22,10 @@ import jaicp_api_client.web as web
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REFERENCE_DIR = REPO_ROOT / "docs" / "manual" / "reference"
 EXPORTED_MODULES = (root, models, nlp, web)
+
+pytestmark = pytest.mark.skipif(
+    not REFERENCE_DIR.exists(), reason="docs/manual отсутствует в sdist"
+)
 
 SECTION_HEADING_RE = re.compile(r"^###\s+(.+?)\s*$")
 GROUP_HEADING_RE = re.compile(r"^##\s+")

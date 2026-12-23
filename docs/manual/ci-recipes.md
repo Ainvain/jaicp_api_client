@@ -93,7 +93,7 @@ asyncio.run(main())
 Скрипт запускается шагом после установки пакета:
 
 ```bash
-pip install "git+https://<repo-url>"
+pip install "git+https://github.com/Ainvain/jaicp_api_client"
 python ci_publish.py
 ```
 

@@ -8,8 +8,8 @@
 Поставить пакет из репозитория без клонирования:
 
 ```bash
-pip install "git+https://<repo-url>"
-uv add "git+https://<repo-url>"
+pip install "git+https://github.com/Ainvain/jaicp_api_client"
+uv add "git+https://github.com/Ainvain/jaicp_api_client"
 ```
 
 Для работы над пакетом склонируйте репозиторий и выполните

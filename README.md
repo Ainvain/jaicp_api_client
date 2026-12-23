@@ -8,21 +8,22 @@ Python-клиент для платформы [JAICP](https://help.cloud.just-ai
 Статус — pre-alpha `0.0.1`. Реализованы проекты и каналы, настройки
 веб-контура, NLP Direct, публикация, логи, тестовый виджет, отчёты, выбор
 аккаунта и Chat API. MCP-сервер запланирован (R10) и пока не реализован.
-Публикация в PyPI отложена; установка — из репозитория.
+Публикация в PyPI отложена; установка — из репозитория. История изменений —
+[CHANGELOG.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CHANGELOG.md).
 
 ## Установка
 
 Нужны Python 3.12+, `pip` или [uv](https://docs.astral.sh/uv/).
 
 ```bash
-pip install "git+https://<repo-url>"
+pip install "git+https://github.com/Ainvain/jaicp_api_client"
 ```
 
 ## Быстрый старт
 
 Публичный API использует Bearer-токен, веб-контур — сессию по email и
 паролю. Подробности о конфигурации и авторизации — в
-[первой главе руководства](docs/manual/getting-started.md).
+[первой главе руководства](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/getting-started.md).
 
 ```python
 import asyncio
@@ -48,21 +49,21 @@ asyncio.run(main())
 ## Руководство
 
 Подробные главы с примерами и полный справочник методов и моделей — в
-[`docs/manual/`](docs/manual/README.md).
+[`docs/manual/`](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/README.md).
 
 | Глава | О чём |
 |---|---|
-| [Установка, настройка и авторизация](docs/manual/getting-started.md) | конфигурация, токены и веб-сессия |
-| [Проекты и каналы](docs/manual/projects-channels.md) | проекты, каналы, привязка к Git |
-| [Веб-контур](docs/manual/web-settings.md) | переменные, секреты, аккаунты, резервная копия |
-| [NLP Direct API](docs/manual/nlp.md) | интенты, сущности, обучение, разбор фраз |
-| [Проверка и публикация](docs/manual/deploy.md) | деплой, режимы тестов, ошибки |
-| [Серверные логи](docs/manual/logs.md) | поток логов и курсор |
-| [Тестовый чат-виджет](docs/manual/test-widget.md) | тестовая публикация и диалог |
-| [Отчёты и аналитика](docs/manual/reports.md) | отчёты, выборки, фильтры, метки |
-| [Chat API](docs/manual/chat-api.md) | отправка, события, история, состояние |
-| [Ошибки и их обработка](docs/manual/errors.md) | иерархия ошибок и логирование |
-| [Сквозные сценарии CI](docs/manual/ci-recipes.md) | сборка, проверка и публикация бота |
+| [Установка, настройка и авторизация](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/getting-started.md) | конфигурация, токены и веб-сессия |
+| [Проекты и каналы](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/projects-channels.md) | проекты, каналы, привязка к Git |
+| [Веб-контур](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/web-settings.md) | переменные, секреты, аккаунты, резервная копия |
+| [NLP Direct API](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/nlp.md) | интенты, сущности, обучение, разбор фраз |
+| [Проверка и публикация](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/deploy.md) | деплой, режимы тестов, ошибки |
+| [Серверные логи](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/logs.md) | поток логов и курсор |
+| [Тестовый чат-виджет](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/test-widget.md) | тестовая публикация и диалог |
+| [Отчёты и аналитика](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/reports.md) | отчёты, выборки, фильтры, метки |
+| [Chat API](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/chat-api.md) | отправка, события, история, состояние |
+| [Ошибки и их обработка](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/errors.md) | иерархия ошибок и логирование |
+| [Сквозные сценарии CI](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/manual/ci-recipes.md) | сборка, проверка и публикация бота |
 
 ## Разработка
 
@@ -77,8 +78,14 @@ uv run pytest -m "not e2e"
 E2E-тесты требуют реальный инстанс и пропускаются без переменных `JAICP_*`;
 подробности — в `docs/conventions/development.md`. Соглашения, архитектурные
 решения, факты о платформе и планы этапов собраны в
-[`docs/README.md`](docs/README.md).
+[`docs/README.md`](https://github.com/Ainvain/jaicp_api_client/blob/main/docs/README.md).
+
+## Участие
+
+Правила разработки — [CONTRIBUTING.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CONTRIBUTING.md),
+сообщение об уязвимостях — [SECURITY.md](https://github.com/Ainvain/jaicp_api_client/blob/main/SECURITY.md),
+кодекс поведения — [CODE_OF_CONDUCT.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CODE_OF_CONDUCT.md).
 
 ## Лицензия
 
-MIT, см. [LICENSE](LICENSE).
+MIT, см. [LICENSE](https://github.com/Ainvain/jaicp_api_client/blob/main/LICENSE).

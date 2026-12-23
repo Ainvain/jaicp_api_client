@@ -25,6 +25,12 @@ dependencies = [
     "pydantic>=2.7",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Ainvain/jaicp_api_client"
+Repository = "https://github.com/Ainvain/jaicp_api_client"
+Issues = "https://github.com/Ainvain/jaicp_api_client/issues"
+Changelog = "https://github.com/Ainvain/jaicp_api_client/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 mcp = ["mcp>=1.0,<2"]
 
@@ -34,11 +40,22 @@ dev = [
     "pre-commit>=3.7",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
-    "ruff>=0.6",
+    "ruff==0.17.8",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/jaicp_api_client"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/README.md", "/LICENSE", "/pyproject.toml", "/uv.lock"]
+exclude = [
+  "/docs",
+  "/AGENTS.md",
+  "/CHANGELOG.md",
+  "/.pre-commit-config.yaml",
+  "/.secrets.baseline",
+  "/.github",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
