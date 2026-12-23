@@ -5,12 +5,10 @@ Python-клиент для платформы [JAICP](https://help.cloud.just-ai
 Работает с облаком и с on-prem без доступа в интернет: адреса, CA-бандл,
 прокси и таймауты настраиваются, телеметрии нет.
 
-Статус — pre-alpha `0.0.1`. Реализованы проекты и каналы, настройки
-веб-контура, NLP Direct, публикация, логи, тестовый виджет, отчёты, выбор
-аккаунта, Chat API и MCP-сервер (R10, extra `mcp`). Релизы публикуются в
-PyPI по тегу `vX.Y.Z` через GitHub Actions (Trusted Publishing, ручное
-подтверждение environment `pypi`); до первого релиза установка — из
-репозитория. История изменений —
+Статус — pre-alpha. Реализованы проекты и каналы, настройки веб-контура,
+NLP Direct, публикация, логи, тестовый виджет, отчёты, выбор аккаунта,
+Chat API и MCP-сервер (R10, extra `mcp`). Пакет опубликован в
+[PyPI](https://pypi.org/project/jaicp-api-client/). История изменений —
 [CHANGELOG.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CHANGELOG.md).
 
 ## Установка
@@ -18,14 +16,20 @@ PyPI по тегу `vX.Y.Z` через GitHub Actions (Trusted Publishing, ру�
 Нужны Python 3.12+, `pip` или [uv](https://docs.astral.sh/uv/).
 
 ```bash
-pip install "git+https://github.com/Ainvain/jaicp_api_client"
+pip install jaicp-api-client
 ```
 
-После первого релиза — `pip install jaicp-api-client`. Публикация: тег
-`vX.Y.Z` на `main` запускает `.github/workflows/publish.yml`. В Trusted
-Publisher на PyPI указываются owner `Ainvain`, repository `jaicp_api_client`,
-workflow `publish.yml`, environment `pypi`; environment разрешён только для
-тегов `v*` и требует ручного подтверждения.
+С MCP-сервером:
+
+```bash
+pip install "jaicp-api-client[mcp]"
+```
+
+Установка последней версии из репозитория:
+
+```bash
+pip install "git+https://github.com/Ainvain/jaicp_api_client"
+```
 
 ## Быстрый старт
 

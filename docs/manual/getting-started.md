@@ -5,16 +5,15 @@
 
 ## Установка
 
-Поставить пакет из репозитория без клонирования:
+Пакет ставится из PyPI (с MCP — `jaicp-api-client[mcp]`):
 
 ```bash
-pip install "git+https://github.com/Ainvain/jaicp_api_client"
-uv add "git+https://github.com/Ainvain/jaicp_api_client"
+pip install jaicp-api-client
+uv add jaicp-api-client
 ```
 
 Для работы над пакетом склонируйте репозиторий и выполните
-`uv sync --all-extras` (с extra `mcp`). Релизы публикуются в PyPI по тегу
-`vX.Y.Z` через GitHub Actions (Trusted Publishing).
+`uv sync --all-extras` (с extra `mcp`).
 
 ## Конфигурация
 

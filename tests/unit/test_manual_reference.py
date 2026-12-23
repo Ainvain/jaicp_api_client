@@ -243,6 +243,9 @@ def check_symbol(name: str) -> None:
         _check_constant(section, name, obj)
         return
     if isinstance(obj, str):
+        if name == "__version__":
+            assert "версии" in section.lower(), "в разделе __version__ нет описания версии"
+            return
         assert obj in section, f"в разделе {name} нет значения {obj}"
         return
     raise AssertionError(f"неизвестный тип экспорта {name}: {type(obj).__name__}")

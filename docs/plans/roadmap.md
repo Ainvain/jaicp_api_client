@@ -2,7 +2,7 @@
 
 - Статус: living (обновляется при завершении этапов)
 - Обновлён: 2026-12-23
-- Текущая версия: 0.0.1 (pre-alpha)
+- Стадия: pre-alpha
 
 ## Цель проекта
 
@@ -121,6 +121,7 @@ Python-клиент и MCP-сервер для JAICP: публичные API п�
 
 - CI GitHub Actions (Python 3.12/3.13): format, lint, mypy, unit-тесты, pre-commit и сборка пакета.
 - Публикация в PyPI по тегу `vX.Y.Z` через `.github/workflows/publish.yml`: Trusted Publishing (OIDC) без секретов, environment `pypi` с ручным подтверждением, SHA-пины actions, PEP 740 attestations.
+- Пакет опубликован в PyPI (2026-12-23) через этот workflow.
 - Вне объёма: workflow TestPyPI, автоматизация бампа версии и GitHub Release.
 
 ## CI-сценарий

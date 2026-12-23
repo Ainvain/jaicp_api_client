@@ -79,6 +79,7 @@ chore(deps): bump httpx to 0.28
 - Релиз: обновить `version` в `pyproject.toml` и `CHANGELOG.md`, поставить аннотированный тег `vX.Y.Z`, опубликовать GitHub Release.
 - Тег ставится только на `main` после зелёных проверок.
 - Публикация: push тега `vX.Y.Z` запускает `.github/workflows/publish.yml`; job `build` сверяет тег с версией пакета, прогоняет проверки и тесты, собирает и проверяет артефакты, job `publish` в environment `pypi` (ручное подтверждение required reviewer, `id-token: write`) публикует пакет через Trusted Publishing без API-токенов. Environment `pypi` разрешён только для тегов `v*`.
+- Настройки Trusted Publisher на PyPI: owner `Ainvain`, repository `jaicp_api_client`, workflow `publish.yml`, environment `pypi`. Служебные детали публикации в пользовательскую документацию и README не переносятся: README попадает в описание пакета на PyPI.
 
 ## Гигиена
 
