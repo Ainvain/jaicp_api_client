@@ -7,8 +7,10 @@ Python-клиент для платформы [JAICP](https://help.cloud.just-ai
 
 Статус — pre-alpha `0.0.1`. Реализованы проекты и каналы, настройки
 веб-контура, NLP Direct, публикация, логи, тестовый виджет, отчёты, выбор
-аккаунта, Chat API и MCP-сервер (R10, extra `mcp`). Публикация в PyPI
-отложена; установка — из репозитория. История изменений —
+аккаунта, Chat API и MCP-сервер (R10, extra `mcp`). Релизы публикуются в
+PyPI по тегу `vX.Y.Z` через GitHub Actions (Trusted Publishing, ручное
+подтверждение environment `pypi`); до первого релиза установка — из
+репозитория. История изменений —
 [CHANGELOG.md](https://github.com/Ainvain/jaicp_api_client/blob/main/CHANGELOG.md).
 
 ## Установка
@@ -18,6 +20,12 @@ Python-клиент для платформы [JAICP](https://help.cloud.just-ai
 ```bash
 pip install "git+https://github.com/Ainvain/jaicp_api_client"
 ```
+
+После первого релиза — `pip install jaicp-api-client`. Публикация: тег
+`vX.Y.Z` на `main` запускает `.github/workflows/publish.yml`. В Trusted
+Publisher на PyPI указываются owner `Ainvain`, repository `jaicp_api_client`,
+workflow `publish.yml`, environment `pypi`; environment разрешён только для
+тегов `v*` и требует ручного подтверждения.
 
 ## Быстрый старт
 

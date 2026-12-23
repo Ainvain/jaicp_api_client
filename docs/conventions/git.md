@@ -78,6 +78,7 @@ chore(deps): bump httpx to 0.28
 - Версия — SemVer; до 1.0 минорная версия может ломать совместимость, это указывается в CHANGELOG.
 - Релиз: обновить `version` в `pyproject.toml` и `CHANGELOG.md`, поставить аннотированный тег `vX.Y.Z`, опубликовать GitHub Release.
 - Тег ставится только на `main` после зелёных проверок.
+- Публикация: push тега `vX.Y.Z` запускает `.github/workflows/publish.yml`; job `build` сверяет тег с версией пакета, прогоняет проверки и тесты, собирает и проверяет артефакты, job `publish` в environment `pypi` (ручное подтверждение required reviewer, `id-token: write`) публикует пакет через Trusted Publishing без API-токенов. Environment `pypi` разрешён только для тегов `v*`.
 
 ## Гигиена
 

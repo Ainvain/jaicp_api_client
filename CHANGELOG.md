@@ -53,6 +53,7 @@
 - База знаний `docs/knowledge/chat.md`, раздел README «Chat API» и E2E-сценарии R9 (channel и unified режимы).
 - CI GitHub Actions (Python 3.12/3.13): format, lint, mypy, unit-тесты, pre-commit и сборка пакета; `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`.
 - MCP-сервер `mcp_server` (extra `mcp>=1.30,<2`, CLI `jaicp-mcp` и `python -m mcp_server`): stdio и streamable HTTP, сессионный `Runtime`, безопасная сериализация и маскирование секретов, инструменты проектов, каналов, переменных/секретов, NLP Direct, публикации, логов, отчётов и Chat API; глава руководства `docs/manual/mcp-server.md`.
+- Workflow публикации в PyPI по тегу `vX.Y.Z` (`.github/workflows/publish.yml`): Trusted Publishing без секретов, environment `pypi` с ручным подтверждением, разделение job `build` и `publish`, SHA-пины actions, PEP 740 attestations, проверка соответствия тега версии и состава артефактов.
 
 ### Changed
 

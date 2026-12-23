@@ -13,7 +13,8 @@ uv add "git+https://github.com/Ainvain/jaicp_api_client"
 ```
 
 Для работы над пакетом склонируйте репозиторий и выполните
-`uv sync --all-extras` (с extra `mcp`). Публикация в PyPI отложена.
+`uv sync --all-extras` (с extra `mcp`). Релизы публикуются в PyPI по тегу
+`vX.Y.Z` через GitHub Actions (Trusted Publishing).
 
 ## Конфигурация
 
